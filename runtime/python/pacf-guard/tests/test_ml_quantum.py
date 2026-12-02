@@ -29,6 +29,11 @@ class DQNTests(unittest.TestCase):
         self.assertFalse(stored)
         self.assertEqual(len(agent.replay), 0)
 
+    def test_dqn_scales_replay_capacity_to_feature_size(self):
+        agent = DoubleDQNAgent(state_size=128, replay_capacity=50_000, seed=8)
+        self.assertLessEqual(agent.replay.maxlen, 1024)
+        self.assertLessEqual(agent.replay.maxlen * agent.state_size * 2, 262_144)
+
     def test_dqn_bounds_infinite_state_iterables(self):
         agent = DoubleDQNAgent(state_size=3, seed=4)
         with self.assertRaises(ValueError):
