@@ -127,7 +127,7 @@
 - [x] Add bounded local decoy leases and an allow-listed adapter for an existing local Tor SOCKS5 proxy.
 - [x] Add a pure-Python Double-DQN prototype behind an independent deterministic action shield.
 - [x] Add a numeric-telemetry-only GAN prototype and a capped classical quantum state-vector simulator.
-- [x] Add 39 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
+- [x] Add the original 39 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
 - [ ] Add host-backed identity, durable audit storage, signed model/artifact provenance, and deployment-level fault-injection tests before production use.
 - [ ] Benchmark package size, import cost, peak/steady-state memory, CPU use, idle footprint, false positives, and learning quality against deterministic baselines.
 
@@ -137,7 +137,7 @@
 
 ## Phase 13 — Boundary security assurance and adversarial verification
 
-- [x] Add negative security regression tests for privilege denial, strict allow-listed action IDs, exact payload boundaries, maximum-plus-one, NUL/control characters, foreign pointer-like objects, invalid policy types, malformed URLs, and audit metadata.
+- [x] Add 15 dedicated negative security regression tests for privilege denial, strict allow-listed action IDs, exact payload boundaries, maximum-plus-one, NUL/control characters, foreign pointer-like objects, invalid policy types, malformed URLs, invalid command order, and audit metadata.
 - [x] Run the regression suite in CI on Python 3.11, 3.12, and 3.13 with development diagnostics, debug allocator, and faulthandler.
 - [x] Add coverage-guided Atheris/libFuzzer targets and seed corpora for defense envelopes, URL policy parsing, and audit/attribution metadata.
 - [x] Schedule nightly fuzzing with bounded time, input length, per-input timeout, process memory, and crash-artifact retention.
