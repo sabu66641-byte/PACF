@@ -8,7 +8,7 @@
 
 **Stage:** Initial architecture and specification phase.
 
-The repository contains architecture, task contracts, core technology specifications, and security requirements. It does not yet contain a production runtime, implemented self-healing system, or validated performance/security claims.
+The repository contains architecture, task contracts, core technology specifications, and security requirements. It does not yet contain a production runtime, implemented self-healing system, redundancy manager, anomaly detector, reinforcement-learning controller, or validated performance/security claims.
 
 All capabilities described as goals or proposals are research targets, not implemented features.
 
@@ -34,10 +34,13 @@ PACF is not initially intended to replace an operating system. The practical dir
 4. **Precision integrity:** adapt precision only within explicit correctness and error contracts.
 5. **Temporal relevance:** consider deadlines, freshness, and whether late results remain useful.
 6. **Adaptive distribution:** select execution placement based on total compute, transfer, synchronization, and energy costs.
-7. **Safe evolution:** test candidate execution plans and retain rollback paths; do not permit uncontrolled self-modifying behavior.
-8. **Lightweight core:** keep the always-present core small, load optional capabilities on demand, and measure PACF's own overhead.
-9. **Platform independence:** keep the conceptual task model independent of a specific OS, GPU vendor, or application.
-10. **Verified recovery:** recover only from independently verified known-good artifacts; never grant self-repair unrestricted authority.
+7. **Resilience:** use task-appropriate redundancy, integrity-checked checkpoints, and fenced failover under declared failure assumptions.
+8. **Health intelligence:** combine deterministic invariant checks with bounded statistical anomaly detection.
+9. **Constrained learning:** use reinforcement learning only to propose pre-approved reversible execution choices behind an independent deterministic safety shield.
+10. **Safe evolution:** test candidate plans and retain rollback paths; do not permit uncontrolled self-modifying behavior.
+11. **Lightweight core:** keep the always-present core small, load optional capabilities on demand, and measure PACF's own overhead.
+12. **Platform independence:** keep the conceptual task model independent of a specific OS, GPU vendor, or application.
+13. **Verified recovery:** recover only from independently verified known-good artifacts; never grant self-repair unrestricted authority.
 
 ## Conceptual subsystems
 
@@ -51,6 +54,9 @@ PACF is not initially intended to replace an operating system. The practical dir
 | TCF — Temporal Computation Fabric | Track result freshness, deadlines, and temporal validity |
 | Precision Debt Management | Track approximation error and trigger refinement or exact recomputation |
 | Dynamic Hierarchy / Floating Core | Adapt execution topology without assuming a permanent central processor |
+| Redundancy Fabric | Manage versioned replicas, checkpoints, standby workers, and failover contracts |
+| Anomaly Detection | Detect invariant violations, health regressions, and workload drift |
+| Constrained RL Controller | Optimize pre-approved reversible execution choices |
 | Safe Self-Evolving Architecture | Generate, validate, and safely adopt bounded execution-plan improvements |
 | Self-Healing Runtime | Detect faults and restore verified known-good state under strict authority limits |
 
@@ -65,7 +71,8 @@ These names describe the current conceptual architecture. Their interfaces and b
 ├── SECURITY.md
 ├── .gitignore
 ├── adr/
-│   └── 0001-platform-neutral-foundation.md
+│   ├── 0001-platform-neutral-foundation.md
+│   └── 0002-resilience-and-constrained-learning.md
 ├── core/
 │   ├── README.md
 │   ├── CNF.md
@@ -75,6 +82,9 @@ These names describe the current conceptual architecture. Their interfaces and b
 │   ├── CRP_TCF.md
 │   ├── PRECISION_DEBT.md
 │   ├── DYNAMIC_HIERARCHY.md
+│   ├── REDUNDANCY.md
+│   ├── ANOMALY_DETECTION.md
+│   ├── REINFORCEMENT_LEARNING.md
 │   └── SELF_EVOLUTION.md
 ├── docs/
 │   ├── ARCHITECTURE.md
@@ -97,7 +107,7 @@ These names describe the current conceptual architecture. Their interfaces and b
 
 The PACF GitHub repository is public. Only public-safe architecture and security requirements belong here. Never commit credentials, private keys, recovery codes, private user data, or genuinely restricted design material. The `security/CLASSIFICATION.md` document defines the handling levels; `.gitignore` is only an accident-prevention aid, not a security boundary.
 
-Security controls, signed artifact verification, secret storage, and self-healing are not implemented or independently audited merely because their specifications exist.
+Security controls, signed artifact verification, secret storage, redundancy, anomaly detection, reinforcement learning, and self-healing are not implemented or independently audited merely because their specifications exist.
 
 ## Development status and evidence
 
@@ -119,17 +129,19 @@ PACF must not become a large or continuously resident burden. The design should 
 - initialization peak memory,
 - steady-state RAM and VRAM,
 - CPU/GPU overhead while active,
+- replication/storage amplification,
+- anomaly detector and RL inference overhead,
 - idle footprint and energy use.
 
-Numerical limits are not declared as achieved until a prototype is measured. Optional capabilities should be modular and demand-loaded where practical.
+Numerical limits are not declared as achieved until a prototype is measured. Optional capabilities should be modular and demand-loaded where practical. RL training remains offline or in a separately budgeted toolchain; the minimal runtime does not train a model continuously.
 
 ## Current next steps
 
 1. Continue Phase 0: define platform-neutral task and result contracts.
-2. Define validity, dependency-version, precision, deadline, and capability semantics.
-3. Design a small baseline executor and threat-driven test harness.
-4. Prototype one bounded feature at a time, with safe fallback and measured overhead.
-5. Implement integrity verification and recovery only after trust boundaries and release provenance are testable.
+2. Define validity, dependency-version, precision, deadline, capability, and resilience semantics.
+3. Build a small deterministic baseline executor and benchmark/fault-injection harness.
+4. Prototype invariant checks and compact anomaly statistics, then redundancy with simulated logical failure domains.
+5. Evaluate constrained learning only after safe action templates, offline replay, an independent safety shield, and baseline comparison exist.
 
 See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Core Technology](core/README.md), [Security Architecture](security/README.md), [Task Model](spec/TASK_MODEL.md), and [Correctness & Safety](spec/CORRECTNESS_AND_SAFETY.md).
 
