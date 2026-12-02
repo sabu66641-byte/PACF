@@ -31,6 +31,7 @@ class DefenseContext:
     authorized: bool
     integrity_valid: bool
     rate_within_limit: bool
+    call_order_valid: bool = True
     anomaly_score: float = 0.0
     repeated_policy_violations: int = 0
     local_component_id: str | None = None
@@ -44,7 +45,7 @@ class DefenseContext:
             raise TypeError("payload sizes must be integers")
         if self.payload_size < 0 or self.max_payload_size <= 0:
             raise ValueError("payload sizes must be non-negative and max > 0")
-        for field_name in ("schema_valid", "authenticated", "authorized", "integrity_valid", "rate_within_limit"):
+        for field_name in ("schema_valid", "authenticated", "authorized", "integrity_valid", "rate_within_limit", "call_order_valid"):
             if type(getattr(self, field_name)) is not bool:
                 raise TypeError(f"{field_name} must be bool")
         if self.local_component_id is not None:
@@ -102,6 +103,8 @@ class DefenseEngine:
             return DefenseDecision(DefenseAction.DENY, ("invalid_schema",), context.request_id)
         if context.payload_size > context.max_payload_size:
             return DefenseDecision(DefenseAction.DENY, ("payload_limit_exceeded",), context.request_id)
+        if not context.call_order_valid:
+            return DefenseDecision(DefenseAction.DENY, ("invalid_call_order",), context.request_id)
 
         # Layer 2: authentication and authorization. Statistical scores never
         # override these deterministic checks.
