@@ -33,7 +33,7 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             {
               echo "## Native sanitizers: pending"
-              echo "No runtime/native/CMakeLists.txt exists yet. PACF Guard is currently Python-only."
+              echo "No runtime/native/CMakeLists.txt exists yet. Compute Core and Security Core reference packages are Python-only."
               echo "The sanitizer jobs will activate automatically when the native CMake project is added."
             } >> "$GITHUB_STEP_SUMMARY"
           fi

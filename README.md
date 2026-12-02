@@ -1,25 +1,17 @@
 # PACF
 
-PACF is an **adaptive computation architecture** designed to make computation more necessary, efficient, and effective across heterogeneous computing resources.
+PACF is an **adaptive computation architecture**. Its primary purpose is to reduce unnecessary computation and data movement, distribute necessary work across eligible heterogeneous resources, choose contract-valid precision and timing, and improve execution plans safely.
 
-Its primary purpose is computational optimization: determine whether work needs to run, reduce unnecessary recomputation and data movement, choose an appropriate execution location and precision, respect time and freshness requirements, and improve execution plans through bounded validation.
+**Core principle:** computation is the primary objective. Security is an indispensable supporting foundation that protects PACF's inputs, authority, execution paths, host interfaces, results, and recovery.
 
-**Core principle:** computation is the primary objective. Security is an indispensable foundational layer that protects the data, execution paths, host interfaces, and optimization decisions on which the Compute Core depends.
+## Repository structure
 
-PACF is not an operating-system kernel, hypervisor, driver, or permission-bypass mechanism. The host OS/runtime remains authoritative for process isolation, identity, privileges, memory, and device access. PACF must preserve those controls while optimizing computation.
+- [core/](core/README.md) — Compute Core architecture and executable Python implementation.
+- [security/](security/README.md) — supporting Security Core architecture, boundary primitives, assurance, and the optional PACF Guard reference package.
+- [runtime/native/](runtime/native/README.md) — native runtime requirements; no native C/C++ runtime is claimed until it exists.
+- [docs/ROADMAP.md](docs/ROADMAP.md) — implementation phases and evidence-based exit criteria.
+- [adr/](adr/) — accepted architecture decisions.
 
-The repository separates these responsibilities:
-- **[Compute Core](core/COMPUTE_CORE.md):** PACF's primary architecture for computation necessity, causality, placement, data locality, precision, time, execution, and safe adaptation.
-- **[Security Core](security/SECURITY_CORE.md):** the underlying trust, authorization, boundary, integrity, and audit foundation.
-
-## Architecture
-
-See [PACF Architecture](docs/ARCHITECTURE.md) for how the two areas work together. The [Compute Core index](core/README.md) links the computational specifications; the [Security Core index](security/README.md) links the supporting security model and assurance documents.
-
-## Implementation status
-
-The repository contains architecture specifications and an experimental Python reference package at [runtime/python/pacf-guard](runtime/python/pacf-guard/README.md). A specification is not a runtime implementation. The Python reference package covers selected defensive and research surfaces only; it does not implement the Compute Core or establish production security.
-
-Native execution, host adapters, platform integrations, and the computational mechanisms remain subject to their individual roadmap exit criteria and reproducible validation.
+A specification is not an implementation. The Compute Core's first Python baseline is a single-process reference implementation; physical multi-device execution, native host adapters, a full distributed runtime, and production security integration remain separate work.
 
 PACF is independent of PStudio. The projects have separate repositories, code, roadmaps, and implementation status.

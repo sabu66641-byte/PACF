@@ -1,170 +1,126 @@
 # PACF Roadmap
 
-**Status:** proposed sequence. A phase is complete only when its exit criteria are demonstrated by reproducible tests. The foundational Compute Core documents define contracts and architecture; they do not by themselves complete an implementation phase.
+A phase is complete only when its exit criteria are demonstrated by reproducible tests and measurements. Architecture documents are not implementation evidence.
 
 ## Phase 0 — Compute foundation and baseline
 
-- [ ] Define and version the platform-neutral Computation Contract.
-- [ ] Define task, input, dependency, output, correctness, freshness, and resource-budget semantics.
-- [ ] Define the deterministic baseline executor and reference-output harness.
-- [ ] Model heterogeneous compute resources and logical execution roles on one machine.
-- [ ] Define total-cost measurements for computation, transfer, synchronization, memory, contention, energy where measurable, and PACF overhead.
-- [ ] Define host/runtime adapter boundaries and capability references without allowing task self-authorization.
-- [ ] Establish correctness, performance, memory, and idle-overhead benchmarks.
+- [x] Define a versioned, platform-neutral Computation Contract (initial Python reference contract).
+- [x] Define input/dependency identity, output schema, correctness class, and basic resource-budget semantics.
+- [x] Implement a deterministic exact baseline execution entry point.
+- [x] Model eligible logical resources and select a single-resource plan under hard limits.
+- [ ] Define the full total-cost measurement harness, including transfer, synchronization, memory, contention, energy, and PACF overhead.
+- [ ] Define enforceable cancellation/deadline semantics and production host/runtime adapter contracts.
+- [ ] Establish reproducible correctness, performance, memory, startup, and idle-overhead benchmarks.
 
-**Exit criteria:** supported task workloads run through a baseline interface and produce reproducible reference outputs; contracts and resource measurements are testable.
+**Current status:** initial executable foundation exists in core/src/pacf_core. It is a single-process reference implementation, not a distributed runtime. Phase 0 is not complete.
 
 ## Phase 1 — CNF: necessity and reuse
 
-- [ ] Implement explicit dependency/version validation.
-- [ ] Implement safe result reuse.
-- [ ] Define Computation Elimination Proof records.
-- [ ] Add invalidation and adversarial tests.
+- [x] Implement exact task/input/contract-version matching for a prior result.
+- [x] Define a Computation Elimination Proof record and a deterministic metadata checker.
+- [x] Add tests for changed inputs, unknown dependencies, expired results, and tampered proof metadata.
+- [ ] Bind proof issuance to a trusted result store and independently trusted checker.
+- [ ] Add persistent invalidation, provenance, and adversarial full-recompute-oracle tests.
 
-**Exit criteria:** every skipped computation has an auditable proof and matches the reference output for the supported task class.
+**Current status:** conservative local reference logic exists. The proof record is not cryptographically signed or a formal proof; production-grade provenance and durable invalidation remain open.
 
 ## Phase 2 — Causal Data Fabric
 
-- [ ] Define dependency graph representation.
-- [ ] Implement Impact Radius for a limited task type.
-- [ ] Prototype compact causal change descriptions.
-- [ ] Verify that affected outputs are never omitted.
+- [x] Implement a bounded prerequisite-to-dependent DAG representation.
+- [x] Implement transitive impact-radius calculation and cycle rejection.
+- [x] Force conservative full-recompute fallback for unknown dependency history.
+- [ ] Add versioned change events, Causal Compression, and explicit Recompute Frontier.
+- [ ] Verify every mutation against a full-recompute oracle and measure net savings.
 
-**Exit criteria:** selective recomputation is correct and cheaper than baseline for at least one documented workload.
+**Current status:** initial graph and tests exist; selective recomputation has not been proven cheaper than full recomputation.
 
 ## Phase 3 — Stationary Data Architecture
 
-- [ ] Measure data movement and locality costs.
-- [ ] Prototype resident data and local execution.
-- [ ] Add movement budget telemetry.
+- [ ] Implement Resident Compute Cell and locality descriptors.
+- [ ] Add movement-budget telemetry and measured transfer costs.
+- [ ] Prototype boundary fusion and predictive placement with explicit invalidation.
 - [ ] Compare local execution with transfer-and-compute alternatives.
 
-**Exit criteria:** demonstrated net benefit after transfer, synchronization, memory, and coordination costs.
+**Exit criteria:** demonstrate net end-to-end benefit after transfer, synchronization, memory, coherence, and PACF overhead.
 
 ## Phase 4 — Essence Gate and precision contracts
 
-- [ ] Define exact and approximate task classes.
-- [ ] Define error metrics and budgets.
-- [ ] Prototype multi-resolution output for a safe task class.
-- [ ] Add exact fallback and error-propagation checks.
+- [ ] Implement exact, bounded-approximation, provisional, and advisory execution policies.
+- [ ] Define task-specific error metrics and propagation budgets.
+- [ ] Prototype safe multi-resolution output with exact fallback.
 
-**Exit criteria:** output remains within declared contract and net resource savings are measured.
+**Exit criteria:** every approximation remains inside its explicit contract and demonstrates net resource savings.
 
 ## Phase 5 — CRP and TCF
 
-- [ ] Define provisional and verified result states.
-- [ ] Add freshness and deadline semantics.
-- [ ] Prototype asynchronous verification under a strict budget.
-- [ ] Test stale-result rejection and reconciliation.
-- [ ] Measure interference with foreground work.
-
-**Exit criteria:** useful provisional results are produced without violating task contracts or exceeding resource budgets.
+- [ ] Implement provisional/verified result states and publication rules.
+- [ ] Add deadline, freshness, and dependency-version validation.
+- [ ] Prototype bounded asynchronous verification and refinement.
+- [ ] Test stale-result rejection, cancellation, and foreground interference.
 
 ## Phase 6 — Precision Debt Management
 
-- [ ] Track approximation residuals and dependency propagation.
-- [ ] Define refinement thresholds.
-- [ ] Test accumulated error against exact reference execution.
-- [ ] Recompute when error cannot be bounded.
-
-**Exit criteria:** error remains within declared bounds across supported task sequences.
+- [ ] Track approximation residuals through supported dependency operations.
+- [ ] Define conservative refinement thresholds and exact recomputation fallback.
+- [ ] Validate long task sequences against exact reference execution.
 
 ## Phase 7 — Dynamic Hierarchy and heterogeneous placement
 
-- [ ] Simulate multiple logical execution nodes on one machine.
-- [ ] Model compute, transfer, synchronization, locality, and failure costs.
-- [ ] Prototype dynamic coordinator and worker-role selection.
-- [ ] Test topology churn, uneven resource capacity, and fallback.
-
-**Exit criteria:** adaptive placement produces repeatable net benefit without unstable reconfiguration.
+- [ ] Extend single-resource placement to simulated multi-node partitioning.
+- [ ] Model compute, transfer, synchronization, locality, contention, and failure costs.
+- [ ] Add coordinator epochs/leases, migration, and stale-writer fencing.
+- [ ] Demonstrate net benefit over a stable single-node baseline.
 
 ## Phase 8 — Safe self-evolution
 
-- [ ] Generate bounded candidate execution plans.
-- [ ] Replay representative workloads in an isolated validation path.
-- [ ] Compare correctness, latency, memory, energy, and overhead.
-- [ ] Adopt only validated plans and retain rollback metadata.
-
-**Exit criteria:** automated plan changes are inspectable, reproducible, bounded, and reversible.
+- [ ] Generate bounded candidate execution plans from fixed schemas.
+- [ ] Validate via isolated replay, reference comparison, and shadow mode.
+- [ ] Adopt only independently validated plans with provenance and rollback.
 
 ## Phase 9 — Health telemetry and anomaly detection
 
 - [ ] Define a privacy-minimized, versioned health-event schema.
-- [ ] Implement deterministic invariant and integrity checks first.
-- [ ] Prototype EWMA/CUSUM and rolling median/MAD for selected metrics.
-- [ ] Define hysteresis, unknown-signal behavior, and response severity.
-- [ ] Test false positives, workload drift, missing telemetry, and poisoned baselines.
-- [ ] Measure detector CPU, memory, energy, and detection delay.
-
-**Exit criteria:** supported fault/drift scenarios are detected with documented false-positive/false-negative behavior and bounded overhead; hard invariant failures trigger deterministic containment.
+- [ ] Implement deterministic invariant checks before statistical detectors.
+- [ ] Add EWMA/CUSUM/rolling median-MAD with calibrated thresholds and bounded overhead.
+- [ ] Keep anomaly scores out of authorization decisions.
 
 ## Phase 10 — Redundancy and fault tolerance
 
-- [ ] Define task-level RPO/RTO and redundancy-profile contracts.
-- [ ] Implement versioned checkpoints and integrity validation for a limited task type.
-- [ ] Simulate active worker, coordinator, and storage failures with logical nodes on one machine.
-- [ ] Add epochs/leases and stale-writer fencing.
-- [ ] Test duplicate delivery and side-effect idempotency/deduplication.
-- [ ] Measure recovery time, recovery point, storage/transfer amplification, and foreground interference.
-
-**Exit criteria:** a documented fault model is recovered within measured RPO/RTO without conflicting authoritative publication or violating task correctness. Single-machine simulation does not count as protection against host-wide failure.
+- [ ] Define task-level RPO/RTO and redundancy contracts.
+- [ ] Implement versioned checkpoints and integrity checks for a limited task type.
+- [ ] Simulate logical worker, coordinator, and storage failures.
+- [ ] Add epoch fencing, idempotency, deduplication, and recovery measurements.
 
 ## Phase 11 — Constrained reinforcement learning
 
-- [ ] Define a finite, schema-validated set of reversible action templates.
+- [ ] Define finite, schema-validated, reversible planner actions.
 - [ ] Implement an independent deterministic safety shield and baseline policy.
-- [ ] Build offline replay/simulation datasets with provenance and privacy filtering.
-- [ ] Compare a compact initial contextual policy against fixed heuristics.
-- [ ] Run shadow evaluation before any canary action.
-- [ ] Add out-of-distribution abstention, rollback, poisoning, and reward-hacking tests.
-- [ ] Measure model inference overhead, fairness, correctness, and net utility.
+- [ ] Train offline/replay first, then shadow and bounded canary.
+- [ ] Test distribution shift, poisoning, reward hacking, rollback, fairness, and inference overhead.
 
-**Exit criteria:** the learner demonstrates repeatable benefit on held-out workloads, never violates hard invariants, and falls back safely under uncertainty or model failure. It cannot control security policy, trust roots, or recovery authority.
+## Phase 12 — Optional Python defensive/research reference package
 
-## Phase 12 — Optional Python security reference package
+- [x] Preserve the existing optional PACF Guard package and its bounded local-defense/research prototypes.
+- [x] Preserve its regression tests, fuzz targets, and Python CI.
+- [ ] Add host-backed identity, durable audit storage, signed artifact provenance, and deployment-level fault injection before production use.
+- [ ] Benchmark import cost, package size, memory, CPU, idle footprint, false positives, and learning quality.
 
-- [x] Create a separate, optional Python reference package for bounded local defense policy and active-defense dispatch.
-- [x] Add EWMA, CUSUM, and rolling median/MAD detector prototypes with cardinality limits.
-- [x] Add causal event traceback, bounded hash-chain ledger, and technical-principal evidence summaries.
-- [x] Add bounded local decoy leases and an allow-listed adapter for an existing local Tor SOCKS5 proxy.
-- [x] Add a pure-Python Double-DQN prototype behind an independent deterministic action shield.
-- [x] Add a numeric-telemetry-only GAN prototype and a capped classical quantum state-vector simulator.
-- [x] Add the original 39 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
-- [ ] Add host-backed identity, durable audit storage, signed model/artifact provenance, and deployment-level fault-injection tests before production use.
-- [ ] Benchmark package size, import cost, peak/steady-state memory, CPU use, idle footprint, false positives, and learning quality against deterministic baselines.
-
-**Exit criteria:** the package remains optional and bounded; host permissions remain authoritative; held-out evaluation validates any ML benefit; production claims are deferred until independent review and deployment testing.
-
-**Current status:** an experimental reference implementation exists. The original Python 3.11–3.13 unit-test matrix passed before the later security-assurance expansion. This package does not implement the Compute Core.
+**Current status:** experimental reference package; separate from the Compute Core and not a complete production Security Core.
 
 ## Phase 13 — Security assurance and adversarial verification
 
-- [x] Add 15 dedicated negative security regression tests for privilege denial, strict allow-listed action IDs, exact payload boundaries, maximum-plus-one, NUL/control characters, foreign pointer-like objects, invalid policy types, malformed URLs, invalid command order, and audit metadata.
-- [x] Run the regression suite in CI on Python 3.11, 3.12, and 3.13 with development diagnostics, debug allocator, and faulthandler.
-- [x] Add coverage-guided Atheris/libFuzzer targets and seed corpora for defense envelopes, URL policy parsing, and audit/attribution metadata.
-- [x] Schedule nightly fuzzing with bounded time, input length, per-input timeout, process memory, and crash-artifact retention.
-- [x] Add CodeQL security-extended and Bandit SAST jobs.
-- [x] Add strict dependency vulnerability auditing and CycloneDX SBOM generation.
-- [x] Add pinned build backend, fixed source epoch, byte-for-byte double-build check, checksums, and Sigstore keyless signing for trusted main/tag builds.
-- [x] Add an ASan/UBSan and separate TSan workflow that explicitly reports pending until native C/C++ sources and CMake test targets exist.
-- [x] Validate the applicable Python, security-assurance, fuzz-smoke, reproducible-build/signing, and native-project-detection workflows on GitHub Actions.
-- [ ] Add native fuzz targets and run sanitizer suites once C/C++ host adapters are introduced.
-- [ ] Add independent-builder reproducibility and signature verification in the release consumer path.
-- [ ] Add host integration tests proving actual OS process identity, capability enforcement, driver/device access, ABI and pointer ownership boundaries.
-- [ ] Maintain reviewed threat-model coverage for each supported OS/runtime/device adapter.
-
-**Exit criteria:** all applicable blocking CI jobs pass; nightly fuzzing runs with preserved crash artifacts; dependency audit/SBOM and signed build provenance are verified; native sanitizer coverage is required when native sources exist; host permission boundaries are exercised in integration tests. A missing native project is marked pending, never reported as sanitizer success.
-
-**Current status:** Python regression, security-assurance, fuzz-smoke, reproducible-build/signing, and native-project-detection workflows passed on the merged main state inspected for this roadmap update. Native sanitizer execution remains pending because no native C/C++ project exists. Host-backed permission behavior and deployment integration remain unvalidated.
+- [x] Keep negative security regression tests and bounded Atheris fuzz targets.
+- [x] Keep CodeQL/Bandit, dependency audit, SBOM, reproducible build, checksum, and Sigstore workflow gates.
+- [x] Keep native sanitizer CI pending/skipped until native C/C++ sources and CMake tests exist.
+- [ ] Add native parser/ABI fuzz targets and execute ASan/UBSan/TSan when native adapters are introduced.
+- [ ] Verify signatures/provenance in the release consumer path and compare independent builders.
+- [ ] Test real host-backed identity, permissions, device/ABI ownership, and deployment failure boundaries.
 
 ## Cross-phase requirements
 
-- PACF overhead and idle footprint are first-class metrics.
-- Correctness is never traded away silently for speed.
-- A no-PACF deterministic baseline remains available.
-- Physical heterogeneous hardware comes after a single-machine prototype is reliable.
-- Platform adapters are added incrementally; no OS/GPU vendor is assumed universally available.
-- Redundancy must account for correlated failure domains, not merely process count.
-- Anomaly scores are not treated as proof of compromise or as authorization.
-- RL training is optional/offline; runtime inference is bounded and demand-loaded.
-- No phase is declared complete from documentation alone.
+- Computation is PACF's primary purpose; security is the indispensable supporting foundation.
+- Correctness, authorization, ownership, and freshness are hard constraints, never weighted away for speed.
+- Keep a deterministic baseline and conservative fallback.
+- Physical heterogeneous hardware follows a reproducible single-machine prototype.
+- Measure PACF's own active overhead and idle footprint.
+- No phase is complete from documentation alone.
