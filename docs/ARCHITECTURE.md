@@ -4,27 +4,30 @@
 
 ## 1. Position in the system
 
-PACF is envisioned as a platform-neutral execution-intelligence layer between applications and host execution facilities.
+PACF is a **cross-platform mediation and trust-boundary layer** between applications and the host execution environment. It standardizes application requests, validates them, applies host-verified capability policy, routes through compatible adapters, validates results, and preserves causal provenance.
 
 ```text
-Applications
-  Web | Game | AI | Simulation | Desktop
+Application processes (untrusted request producers)
                   |
                   v
-PACF Universal Execution Layer
-  Necessity | Causality | Precision | Time | Topology
-  Resilience | Health Intelligence | Constrained Learning
+Application / protocol adapters
                   |
                   v
-Host OS / Runtime APIs
-  Scheduling | Memory | Isolation | Drivers | GPU/CPU APIs
+PACF boundary envelope + parser + policy gate
+  identity handoff | capabilities | ABI/schema | limits
                   |
                   v
-Hardware
+PACF execution, resilience, and scheduling services
+                  |
+                  v
+Host OS / runtime / driver adapters
+                  |
+                  v
+OS-controlled devices and hardware
   CPU | GPU | RAM | Storage | Accelerators
 ```
 
-This is a logical model, not a claim that every platform exposes identical capabilities. PACF must use supported host APIs and respect the host's security and scheduling constraints.
+PACF is not an OS kernel, hypervisor, driver, or hardware security boundary replacement. Host OS/runtime facilities retain final authority for process isolation, memory protection, identity, privileges, and device access. PACF never bypasses those controls. See [Boundary Model](BOUNDARY_MODEL.md) and [Boundary Request Envelope](../spec/BOUNDARY_ENVELOPE.md) for the normative design direction.
 
 ## 2. Control and execution planes
 
