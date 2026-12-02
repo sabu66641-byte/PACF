@@ -29,6 +29,10 @@ The core directory also defines [Redundancy](../core/REDUNDANCY.md), [Anomaly De
 7. Make recovery bounded, observable, auditable, and reversible.
 8. Keep secrets outside source control, including public and private Git history.
 
+## Reference-code boundary
+
+The optional [PACF Guard package](../runtime/python/pacf-guard/README.md) provides limited local-defense and research prototypes. It does not replace host authentication, authorization, process/device isolation, key management, durable audit storage, Tor deployment controls, or independent security review. The hash-chain ledger is in-memory and not tamper-proof against a compromised host. Attribution refers only to technical principals, not people.
+
 ## Current maturity
 
 These are requirements and design proposals. No self-healing agent, cryptographic verifier, sandbox, secret vault, signed release pipeline, anomaly detector, redundancy manager, or reinforcement-learning controller is implemented merely by adding these documents.
