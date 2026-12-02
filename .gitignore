@@ -49,3 +49,12 @@ __pycache__/
 *.jks
 *.keystore
 *.kdbx
+
+# Python packaging and test artifacts
+*.egg-info/
+.eggs/
+.coverage
+.coverage.*
+.tox/
+.mypy_cache/
+.ruff_cache/
