@@ -76,7 +76,11 @@ class TelemetryGAN:
         learning_rate: float = 0.001,
         seed: int | None = None,
     ) -> GANMetrics:
-        data = [self._validate_sample(row, self.feature_count) for row in samples]
+        data = []
+        for row in samples:
+            if len(data) >= 4096:
+                raise ValueError("training dataset exceeds the 4096-sample memory bound")
+            data.append(self._validate_sample(row, self.feature_count))
         if len(data) < 8:
             raise ValueError("at least 8 synthetic/aggregated telemetry samples are required")
         if not 1 <= epochs <= 5000:
