@@ -51,4 +51,4 @@ No code can guarantee maximum security. Production deployment requires a threat 
 
 ## Unit-test baseline
 
-The reference package currently passes 33 unit tests locally. The tests cover policy ordering, local active-defense dispatch, event-chain integrity and lineage, technical-principal attribution boundaries, bounded decoy leases, Tor destination policy, anomaly detectors, shielded Double DQN training, telemetry-only GAN generation, and Bell-pair simulation. The CI workflow reruns the suite across supported Python versions.
+The reference package currently passes 38 unit tests locally. The tests cover policy ordering, local active-defense dispatch, event-chain integrity and lineage, technical-principal attribution boundaries, bounded decoy leases, Tor destination policy, anomaly detectors, shielded Double DQN training, telemetry-only GAN generation, and Bell-pair simulation. The CI workflow reruns the suite across supported Python versions.
