@@ -1,13 +1,29 @@
 """PACF Compute Core: executable foundations, separate from Security Core."""
-from .causal import CausalDataFabric, ImpactResult
-from .cnf import CNFDecision, CNFOutcome, ComputationEliminationProof, ComputationalNecessityField, ProofChecker, ResultRecord
+from .causal import CausalDataFabric, ImpactResult, RecomputeFrontier
+from .cnf import (
+    CNFDecision, CNFOutcome, ComputationEliminationProof,
+    ComputationalNecessityField, ProofChecker, ResultRecord, sha256_output_digest,
+)
 from .contracts import ComputationContract, CorrectnessClass, InputVersion, ResourceBudget
-from .execution import BaselineExecutor, ExecutionResult
+from .execution import (
+    BaselineExecutor, CancellationToken, ExecutionCancelled, ExecutionContext,
+    ExecutionDeadlineExceeded, ExecutionResult,
+)
 from .fabric import ComputeResource, CostEstimate, NoFeasiblePlanError, PlacementPlan, select_resource
+from .locality import (
+    DataResidency, MovementEstimate, NoTransferRouteError, ResidentComputeCell,
+    TransferLink, UnknownDataResidencyError, estimate_data_movement,
+)
+
 __all__ = [
-    "BaselineExecutor", "CNFDecision", "CNFOutcome", "CausalDataFabric", "ComputationContract",
-    "ComputationEliminationProof", "ComputationalNecessityField", "ComputeResource", "CostEstimate",
-    "CorrectnessClass", "ExecutionResult", "ImpactResult", "InputVersion", "NoFeasiblePlanError",
-    "PlacementPlan", "ProofChecker", "ResourceBudget", "ResultRecord", "select_resource",
+    "BaselineExecutor", "CancellationToken", "CNFDecision", "CNFOutcome",
+    "CausalDataFabric", "ComputationContract", "ComputationEliminationProof",
+    "ComputationalNecessityField", "ComputeResource", "CostEstimate", "CorrectnessClass",
+    "DataResidency", "ExecutionCancelled", "ExecutionContext", "ExecutionDeadlineExceeded",
+    "ExecutionResult", "ImpactResult", "InputVersion", "MovementEstimate",
+    "NoFeasiblePlanError", "NoTransferRouteError", "PlacementPlan", "ProofChecker",
+    "RecomputeFrontier", "ResidentComputeCell", "ResourceBudget", "ResultRecord",
+    "TransferLink", "UnknownDataResidencyError", "estimate_data_movement", "select_resource",
+    "sha256_output_digest",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

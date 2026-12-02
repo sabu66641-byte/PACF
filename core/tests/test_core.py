@@ -1,70 +1,222 @@
 import unittest
 from dataclasses import replace
+
 from pacf_core import (
-    BaselineExecutor, CNFDecision, CausalDataFabric, ComputationContract, ComputeResource,
-    ComputationalNecessityField, CorrectnessClass, CostEstimate, InputVersion,
-    NoFeasiblePlanError, ProofChecker, ResourceBudget, ResultRecord, select_resource,
+    BaselineExecutor, CancellationToken, CNFDecision, CausalDataFabric,
+    ComputationContract, ComputeResource, ComputationalNecessityField,
+    CorrectnessClass, CostEstimate, DataResidency, ExecutionCancelled,
+    ExecutionContext, ExecutionDeadlineExceeded, InputVersion,
+    NoFeasiblePlanError, NoTransferRouteError, ProofChecker, ResidentComputeCell,
+    ResourceBudget, ResultRecord, TransferLink, UnknownDataResidencyError,
+    estimate_data_movement, select_resource, sha256_output_digest,
 )
+
 
 class ContractTests(unittest.TestCase):
     def test_contract_normalizes_inputs_and_fingerprint(self):
-        a = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("b","2"),InputVersion("a","1")], output_schema="int")
-        b = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("a","1"),InputVersion("b","2")], output_schema="int")
-        self.assertEqual(a.inputs, b.inputs); self.assertEqual(a.fingerprint, b.fingerprint)
+        a = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("b", "2"), InputVersion("a", "1")], output_schema="int")
+        b = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("a", "1"), InputVersion("b", "2")], output_schema="int")
+        self.assertEqual(a.inputs, b.inputs)
+        self.assertEqual(a.fingerprint, b.fingerprint)
+
     def test_duplicate_inputs_are_rejected(self):
         with self.assertRaises(ValueError):
-            ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("a","1"),InputVersion("a","2")], output_schema="int")
+            ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("a", "1"), InputVersion("a", "2")], output_schema="int")
+
     def test_bounded_approximation_requires_error_contract(self):
         with self.assertRaises(ValueError):
             ComputationContract.create(task_id="x", semantic_version="1", inputs=[], output_schema="float", correctness=CorrectnessClass.BOUNDED_APPROXIMATION)
 
+    def test_total_time_and_energy_budgets_are_part_of_fingerprint(self):
+        base = ComputationContract.create(task_id="x", semantic_version="1", inputs=[], output_schema="int")
+        limited = ComputationContract.create(task_id="x", semantic_version="1", inputs=[], output_schema="int", resource_budget=ResourceBudget(max_total_seconds=3.0, max_energy_joules=10.0))
+        self.assertNotEqual(base.fingerprint, limited.fingerprint)
+        with self.assertRaises(ValueError):
+            ResourceBudget(max_total_seconds=0)
+
+
 class CNFTests(unittest.TestCase):
     def setUp(self):
-        self.contract = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("left","v1"),InputVersion("right","v3")], output_schema="integer", valid_until=100.0)
-        self.result = ResultRecord("r-1","sum","1",self.contract.fingerprint,self.contract.inputs,10.0,90.0)
-        self.checker = ProofChecker(); self.proof = self.checker.issue(self.contract,self.result,now=20.0)
+        self.contract = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("left", "v1"), InputVersion("right", "v3")], output_schema="integer", valid_until=100.0)
+        self.result = ResultRecord("r-1", "sum", "1", self.contract.fingerprint, self.contract.inputs, 10.0, 90.0, "a" * 64)
+        self.checker = ProofChecker()
+        self.proof = self.checker.issue(self.contract, self.result, now=20.0)
+
     def test_valid_proof_permits_reuse(self):
-        out = ComputationalNecessityField(self.checker).decide(self.contract,current_inputs=self.contract.inputs,prior_result=self.result,proof=self.proof,now=30.0)
-        self.assertEqual(out.decision,CNFDecision.REUSE_VALID_RESULT)
+        out = ComputationalNecessityField(self.checker).decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=self.proof, now=30.0)
+        self.assertEqual(out.decision, CNFDecision.REUSE_VALID_RESULT)
+
     def test_unknown_dependency_forces_exact_execution(self):
-        out = ComputationalNecessityField().decide(self.contract,current_inputs=None,prior_result=self.result,proof=self.proof,now=30.0)
-        self.assertEqual(out.decision,CNFDecision.EXECUTE_EXACT)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=None, prior_result=self.result, proof=self.proof, now=30.0)
+        self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
+
     def test_changed_dependency_forces_exact_execution(self):
-        current=(InputVersion("left","v2"),InputVersion("right","v3"))
-        out=ComputationalNecessityField().decide(self.contract,current_inputs=current,prior_result=self.result,proof=self.proof,now=30.0)
-        self.assertEqual(out.decision,CNFDecision.EXECUTE_EXACT)
+        current = (InputVersion("left", "v2"), InputVersion("right", "v3"))
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=current, prior_result=self.result, proof=self.proof, now=30.0)
+        self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
+
     def test_expired_result_cannot_be_reused(self):
-        out=ComputationalNecessityField().decide(self.contract,current_inputs=self.contract.inputs,prior_result=self.result,proof=self.proof,now=91.0)
-        self.assertEqual(out.decision,CNFDecision.EXECUTE_EXACT)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=self.proof, now=91.0)
+        self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
+
     def test_tampered_proof_cannot_be_reused(self):
-        out=ComputationalNecessityField().decide(self.contract,current_inputs=self.contract.inputs,prior_result=self.result,proof=replace(self.proof,proof_digest="0"*64),now=30.0)
-        self.assertEqual(out.decision,CNFDecision.EXECUTE_EXACT)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=replace(self.proof, proof_digest="0" * 64), now=30.0)
+        self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
+
+    def test_output_digest_helper_hashes_exact_bytes(self):
+        self.assertEqual(sha256_output_digest(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        with self.assertRaises(TypeError):
+            sha256_output_digest("abc")
+
+    def test_output_digest_is_required_to_issue_reuse_proof(self):
+        legacy = replace(self.result, output_digest=None)
+        self.assertIsNone(self.checker.issue(self.contract, legacy, now=20.0))
+
+    def test_tampered_output_digest_invalidates_proof(self):
+        tampered = replace(self.result, output_digest="b" * 64)
+        out = ComputationalNecessityField(self.checker).decide(self.contract, current_inputs=self.contract.inputs, prior_result=tampered, proof=self.proof, now=30.0)
+        self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
+
+    def test_malformed_current_inputs_fail_closed(self):
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=("left",), prior_result=self.result, proof=self.proof, now=30.0)
+        self.assertEqual(out.reason, "dependency_state_malformed")
+
 
 class CausalTests(unittest.TestCase):
+    def setUp(self):
+        self.graph = CausalDataFabric()
+        self.graph.add_node("input", version="v1")
+        self.graph.add_node("stage-a")
+        self.graph.add_node("stage-b")
+        self.graph.add_node("stage-c")
+        self.graph.add_node("unrelated")
+        self.graph.add_dependency("input", "stage-a")
+        self.graph.add_dependency("input", "stage-c")
+        self.graph.add_dependency("stage-a", "stage-b")
+
     def test_impact_radius_propagates_transitively(self):
-        graph=CausalDataFabric()
-        for node in ("input","stage-a","stage-b","unrelated"): graph.add_node(node)
-        graph.add_dependency("input","stage-a"); graph.add_dependency("stage-a","stage-b")
-        result=graph.impact_radius(("input",))
-        self.assertEqual(result.affected_nodes,("stage-a","stage-b")); self.assertFalse(result.requires_full_recompute)
+        result = self.graph.impact_radius(("input",))
+        self.assertEqual(result.affected_nodes, ("stage-a", "stage-b", "stage-c"))
+        self.assertFalse(result.requires_full_recompute)
+
     def test_unknown_node_forces_full_recompute(self):
         self.assertTrue(CausalDataFabric().impact_radius(("unknown",)).requires_full_recompute)
+
     def test_cycles_are_rejected(self):
-        graph=CausalDataFabric(); graph.add_node("a"); graph.add_node("b"); graph.add_dependency("a","b")
-        with self.assertRaises(ValueError): graph.add_dependency("b","a")
+        with self.assertRaises(ValueError):
+            self.graph.add_dependency("stage-b", "input")
+
+    def test_recompute_frontier_returns_safe_topological_order(self):
+        result = self.graph.recompute_frontier(("input",))
+        self.assertEqual(result.first_wave, ("stage-a", "stage-c"))
+        self.assertEqual(result.recompute_order, ("stage-a", "stage-b", "stage-c"))
+        self.assertFalse(result.requires_full_recompute)
+
+    def test_versioned_change_uses_compare_and_swap_and_increments_sequence(self):
+        result = self.graph.record_change("input", expected_previous_version="v1", new_version="v2")
+        self.assertEqual(result.change_sequence, 1)
+        self.assertEqual(self.graph.current_version("input"), "v2")
+        self.assertEqual(result.recompute_order, ("stage-a", "stage-b", "stage-c"))
+
+    def test_stale_change_history_forces_full_recompute_without_mutation(self):
+        result = self.graph.record_change("input", expected_previous_version="stale", new_version="v3")
+        self.assertTrue(result.requires_full_recompute)
+        self.assertEqual(result.reason, "stale_or_unknown_version_history")
+        self.assertEqual(self.graph.current_version("input"), "v1")
+
 
 class ExecutionAndFabricTests(unittest.TestCase):
     def setUp(self):
-        self.contract=ComputationContract.create(task_id="work",semantic_version="1",inputs=[],output_schema="int",resource_budget=ResourceBudget(max_compute_seconds=5,max_memory_bytes=1024,max_transfer_bytes=256))
-    def test_baseline_executor_runs_operation(self):
-        result=BaselineExecutor().execute(self.contract,lambda:42)
-        self.assertEqual(result.output,42); self.assertEqual(result.contract_fingerprint,self.contract.fingerprint); self.assertGreaterEqual(result.elapsed_seconds,0)
-    def test_resource_selector_chooses_lowest_feasible_cost(self):
-        resources=(ComputeResource("cpu","cpu",frozenset({"compute"}),1024),ComputeResource("gpu","gpu",frozenset({"compute"}),4096))
-        estimates={"cpu":CostEstimate(2.0),"gpu":CostEstimate(1.0,transfer_seconds=0.2,transfer_bytes=128)}
-        self.assertEqual(select_resource(self.contract,resources,estimates).resource_id,"gpu")
-    def test_resource_selector_rejects_budget_violation(self):
-        resources=(ComputeResource("gpu","gpu",frozenset({"compute"}),4096),)
-        with self.assertRaises(NoFeasiblePlanError): select_resource(self.contract,resources,{"gpu":CostEstimate(1.0,transfer_bytes=257)})
+        self.contract = ComputationContract.create(task_id="work", semantic_version="1", inputs=[], output_schema="int", resource_budget=ResourceBudget(max_compute_seconds=5, max_memory_bytes=1024, max_transfer_bytes=256))
 
-if __name__ == "__main__": unittest.main()
+    def test_baseline_executor_runs_operation(self):
+        result = BaselineExecutor().execute(self.contract, lambda: 42)
+        self.assertEqual(result.output, 42)
+        self.assertEqual(result.contract_fingerprint, self.contract.fingerprint)
+        self.assertGreaterEqual(result.elapsed_seconds, 0)
+
+    def test_pre_cancelled_operation_is_rejected(self):
+        token = CancellationToken()
+        token.cancel()
+        with self.assertRaises(ExecutionCancelled):
+            BaselineExecutor().execute(self.contract, lambda: 42, context=ExecutionContext(token))
+
+    def test_cooperative_operation_can_cancel_at_checkpoint(self):
+        token = CancellationToken()
+        def operation(context):
+            token.cancel()
+            context.checkpoint()
+        with self.assertRaises(ExecutionCancelled):
+            BaselineExecutor().execute_cooperative(self.contract, operation, context=ExecutionContext(token))
+
+    def test_expired_deadline_is_rejected_before_work(self):
+        with self.assertRaises(ExecutionDeadlineExceeded):
+            BaselineExecutor().execute(self.contract, lambda: 42, context=ExecutionContext(deadline_at=0.0))
+
+    def test_resource_selector_chooses_lowest_total_cost(self):
+        resources = (ComputeResource("cpu", "cpu", frozenset({"compute"}), 1024), ComputeResource("gpu", "gpu", frozenset({"compute"}), 4096))
+        estimates = {"cpu": CostEstimate(1.0, queue_wait_seconds=1.5), "gpu": CostEstimate(1.2, transfer_seconds=0.1)}
+        self.assertEqual(select_resource(self.contract, resources, estimates).resource_id, "gpu")
+
+    def test_resource_selector_enforces_concurrency_capacity(self):
+        resources = (ComputeResource("busy", "cpu", frozenset({"compute"}), 1024, max_concurrency=2, active_tasks=2),)
+        with self.assertRaises(NoFeasiblePlanError):
+            select_resource(self.contract, resources, {"busy": CostEstimate(1.0)})
+
+    def test_plan_caps_concurrency_to_available_slots_and_contract(self):
+        contract = ComputationContract.create(task_id="parallel", semantic_version="1", inputs=[], output_schema="int", resource_budget=ResourceBudget(max_concurrency=4))
+        resources = (ComputeResource("cpu", "cpu", frozenset({"compute"}), 1024, max_concurrency=3, active_tasks=2),)
+        plan = select_resource(contract, resources, {"cpu": CostEstimate(1.0)})
+        self.assertEqual(plan.concurrency_limit, 1)
+
+    def test_resource_selector_enforces_total_time_budget(self):
+        contract = ComputationContract.create(task_id="work", semantic_version="1", inputs=[], output_schema="int", resource_budget=ResourceBudget(max_compute_seconds=5, max_memory_bytes=1024, max_transfer_bytes=256, max_total_seconds=2.0))
+        resources = (ComputeResource("cpu", "cpu", frozenset({"compute"}), 1024),)
+        with self.assertRaises(NoFeasiblePlanError):
+            select_resource(contract, resources, {"cpu": CostEstimate(1.5, transfer_seconds=0.6)})
+
+    def test_resource_selector_enforces_energy_budget_and_unknown_energy(self):
+        contract = ComputationContract.create(task_id="work", semantic_version="1", inputs=[], output_schema="int", resource_budget=ResourceBudget(max_energy_joules=5.0))
+        resources = (ComputeResource("cpu", "cpu", frozenset({"compute"}), 1024),)
+        with self.assertRaises(NoFeasiblePlanError):
+            select_resource(contract, resources, {"cpu": CostEstimate(1.0)})
+
+
+class LocalityTests(unittest.TestCase):
+    def setUp(self):
+        self.inputs = (InputVersion("a", "v1"), InputVersion("b", "v2"))
+        self.cells = (
+            ResidentComputeCell("cell-cpu", "cpu", 2048, (DataResidency("a", "v1", "cpu", 100),)),
+            ResidentComputeCell("cell-gpu", "gpu", 2048, (DataResidency("b", "v2", "gpu", 200),)),
+        )
+        self.links = (TransferLink("cpu", "gpu", 1000.0, 0.01), TransferLink("gpu", "cpu", 500.0, 0.02))
+
+    def test_estimate_data_movement_prefers_exact_local_residency(self):
+        result = estimate_data_movement(self.inputs, "cpu", self.cells, self.links)
+        self.assertEqual(result.local_inputs, ("a",))
+        self.assertEqual(result.moved_inputs, ("b",))
+        self.assertEqual(result.transfer_bytes, 200)
+        self.assertAlmostEqual(result.transfer_seconds, 0.42)
+
+    def test_unknown_version_fails_closed(self):
+        with self.assertRaises(UnknownDataResidencyError):
+            estimate_data_movement((InputVersion("a", "old"),), "cpu", self.cells, self.links)
+
+    def test_missing_transfer_route_is_not_assumed_free(self):
+        with self.assertRaises(NoTransferRouteError):
+            estimate_data_movement(self.inputs, "remote", self.cells, self.links)
+
+    def test_locality_estimate_is_used_by_resource_selector(self):
+        contract = ComputationContract.create(task_id="mixed", semantic_version="1", inputs=self.inputs, output_schema="int", resource_budget=ResourceBudget(max_transfer_bytes=500))
+        resources = (ComputeResource("cpu", "cpu", frozenset({"compute"}), 4096), ComputeResource("gpu", "gpu", frozenset({"compute"}), 4096))
+        locality = {
+            "cpu": estimate_data_movement(self.inputs, "cpu", self.cells, self.links),
+            "gpu": estimate_data_movement(self.inputs, "gpu", self.cells, self.links),
+        }
+        plan = select_resource(contract, resources, {"cpu": CostEstimate(0.3), "gpu": CostEstimate(0.3)}, locality=locality)
+        self.assertEqual(plan.resource_id, "gpu")
+        self.assertEqual(plan.movement.transfer_bytes, 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

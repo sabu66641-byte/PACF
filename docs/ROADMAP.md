@@ -10,44 +10,48 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 
 ## Phase 0 — Compute foundation and baseline
 
-- [x] Define a versioned, platform-neutral Computation Contract (initial Python reference contract).
-- [x] Define input/dependency identity, output schema, correctness class, and basic resource-budget semantics.
-- [x] Implement a deterministic exact baseline execution entry point.
-- [x] Model eligible logical resources and select a single-resource plan under hard limits.
-- [ ] Define the full total-cost measurement harness, including transfer, synchronization, memory, contention, energy, and PACF overhead.
-- [ ] Define enforceable cancellation/deadline semantics and production host/runtime adapter contracts.
+- [x] Define a versioned, platform-neutral Computation Contract and its fingerprint.
+- [x] Define input/dependency identity, output schema, correctness class, and compute/memory/transfer/concurrency/optional energy budgets.
+- [x] Implement a deterministic EXACT baseline execution entry point.
+- [x] Add cooperative cancellation and monotonic-deadline checkpoints to the baseline execution API.
+- [x] Model eligible logical resources and choose a feasible single-resource plan under compute, total-time, memory, transfer, energy, and concurrency limits.
+- [ ] Define the full total-cost measurement harness, including hardware counters, synchronization, contention, memory pressure, energy, and active/idle PACF overhead.
+- [ ] Define enforceable cancellation for non-cooperative work and production host/runtime adapter contracts.
 - [ ] Establish reproducible correctness, performance, memory, startup, and idle-overhead benchmarks.
 
-**Current status:** initial executable foundation exists in core/src/pacf_core. It is a single-process reference implementation, not a distributed runtime. Phase 0 is not complete.
+**Current status:** stronger single-process reference foundation exists in `core/src/pacf_core`. Cooperative cancellation cannot forcibly terminate arbitrary blocking Python code. Phase 0 is not complete.
 
 ## Phase 1 — CNF: necessity and reuse
 
-- [x] Implement exact task/input/contract-version matching for a prior result.
-- [x] Define a Computation Elimination Proof record and a deterministic metadata checker.
-- [x] Add tests for changed inputs, unknown dependencies, expired results, and tampered proof metadata.
-- [ ] Bind proof issuance to a trusted result store and independently trusted checker.
-- [ ] Add persistent invalidation, provenance, and adversarial full-recompute-oracle tests.
+- [x] Implement task/input/contract-version matching for a prior result.
+- [x] Bind the local reuse proof record to an explicit SHA-256 digest of serialized output bytes.
+- [x] Reject missing/malformed/tampered output digests, stale results, malformed dependency state, and tampered proof metadata.
+- [ ] Bind proof issuance and output-byte verification to a trusted persistent result store and independently trusted checker.
+- [ ] Add signed provenance, durable invalidation, and adversarial full-recompute-oracle tests.
 
-**Current status:** conservative local reference logic exists. The proof record is not cryptographically signed or a formal proof; production-grade provenance and durable invalidation remain open.
+**Current status:** conservative local reference logic exists. The unkeyed proof digest is not a signature or formal proof; output-byte verification and trusted persistent provenance remain open.
 
 ## Phase 2 — Causal Data Fabric
 
-- [x] Implement a bounded prerequisite-to-dependent DAG representation.
-- [x] Implement transitive impact-radius calculation and cycle rejection.
-- [x] Force conservative full-recompute fallback for unknown dependency history.
-- [ ] Add versioned change events, Causal Compression, and explicit Recompute Frontier.
+- [x] Implement a bounded prerequisite-to-dependent DAG representation and cycle rejection.
+- [x] Implement transitive impact-radius calculation.
+- [x] Add versioned compare-and-swap change events and topological recompute-frontier planning.
+- [x] Force conservative full-recompute fallback for unknown nodes or stale/unknown version history.
+- [ ] Add persistent change-event history, Causal Compression, and durable Recompute Frontier.
 - [ ] Verify every mutation against a full-recompute oracle and measure net savings.
 
-**Current status:** initial graph and tests exist; selective recomputation has not been proven cheaper than full recomputation.
+**Current status:** version and graph state remain in-memory. Selective recomputation equivalence and savings have not been proven against a full-recompute oracle.
 
 ## Phase 3 — Stationary Data Architecture
 
-- [ ] Implement Resident Compute Cell and locality descriptors.
-- [ ] Add movement-budget telemetry and measured transfer costs.
+- [x] Add Resident Compute Cell descriptors with exact input versions and bounded capacity.
+- [x] Estimate transfer bytes/time from explicit residency and directed link descriptors; unknown data location or route fails closed.
+- [x] Allow placement selection to include locality-derived transfer cost.
+- [ ] Add live residency updates, eviction/coherence policy, and measured movement telemetry.
 - [ ] Prototype boundary fusion and predictive placement with explicit invalidation.
-- [ ] Compare local execution with transfer-and-compute alternatives.
+- [ ] Compare local execution with transfer-and-compute alternatives on reproducible workloads.
 
-**Exit criteria:** demonstrate net end-to-end benefit after transfer, synchronization, memory, coherence, and PACF overhead.
+**Current status:** static placement reference model only. It does not transfer data, manage a live resident cache, or access physical devices.
 
 ## Phase 4 — Essence Gate and precision contracts
 

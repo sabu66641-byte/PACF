@@ -1,99 +1,97 @@
 # PACF Compute Core
 
-**位置づけ：PACFの主目的・計算の本体。** セキュリティは不可欠な基盤ですが、PACFの主目的は計算の必要性・計算量・データ移動・配置・精度・時間を最適化することです。
+**位置づけ：PACFの主目的・計算の本体。** Compute Coreは、必要な計算だけを正しく実行し、再計算・データ移動・待ち時間・同期・資源競合を含む全体コストを抑えることを目指します。Security Coreは不可欠な信頼基盤、Adaptive Intelligence Core（AIC）は計画改善と復旧提案を担当します。
 
-このディレクトリには説明文だけでなく、Compute CoreのPython実装を置きます。設計上の未実装機能を、コードがあるかのように扱ってはいけません。
+このディレクトリには説明だけでなく、Compute Coreの実行可能なPython参照実装を置きます。設計上の未実装機能を、コードがあるかのように扱ってはいけません。
 
 ## 実装レイアウト
 
-\`\`\`text
+```text
 core/
 ├── pyproject.toml
 ├── README.md
 ├── src/pacf_core/
 │   ├── contracts.py   # 計算契約・入力バージョン・資源予算
-│   ├── execution.py   # 最適化なしの基準実行経路
-│   ├── cnf.py         # 計算必要性判定と再利用証明の検査
-│   ├── causal.py      # 因果依存グラフと保守的な影響範囲
-│   └── fabric.py      # 論理資源と配置候補選択
-└── tests/             # Compute Core専用回帰テスト
-\`\`\`
+│   ├── execution.py   # EXACT基準経路・協調キャンセル・期限チェック
+│   ├── cnf.py         # 再利用判断・出力ダイジェスト・proof整合性検査
+│   ├── causal.py      # 因果DAG・版管理・再計算frontier
+│   ├── locality.py    # Resident Compute Cell・データ移動推定
+│   └── fabric.py      # 総コスト評価・同時実行枠・配置候補選択
+└── tests/
+    └── test_core.py  # Compute Core回帰テスト
+```
 
-## PACFの全体原則
+## 優先度と実装根拠
 
-1. **計算が主役。** 計算を速くするだけでなく、不要な計算・再計算・データ移動をなくすことを目指します。
-2. **正しさはハード制約。** 性能のためにタスクの意味、結果の正しさ、鮮度を黙って変えません。
-3. **省略には根拠が必要。** キャッシュヒット、時刻の近さ、予測値だけでは計算省略の証明になりません。
-4. **全体コストで判断。** 計算、転送、同期、メモリ、競合、復旧、PACF自身の負荷を測ります。
-5. **データ移動は必要最小限。** データの近くで計算することを優先しますが、転送した方が全体コストが小さい場合は禁止しません。
-6. **異種資源は論理的に扱う。** CPU・GPU・アクセラレータの役割は固定しません。最初は単一マシン上の論理ノードから検証します。
-7. **基準経路を残す。** 最適化が不明・失敗・期限切れなら、基準計算に戻すか安全に停止します。
-8. **改善は可逆的に。** 学習や自己進化は候補を提案するだけで、独立した検証なしに本番経路を書き換えません。
+PACFの中心目的に対する直接効果、後続機能の依存関係、誤判定時の損失を基準に、以下を先に実装します。
 
-## 計算契約と実行の流れ
+| 優先度 | 機能 | 理由 |
+|---|---|---|
+| 最優先 | CNFの保守的な再利用判定 | 不要な計算を省くPACFの中核。誤った再利用は正しさを壊すためfail-closedが必須 |
+| 最優先 | 総コスト評価と資源制約 | 計算時間だけ速くても、転送・同期・待ち時間・電力で全体が悪化する可能性がある |
+| 最優先 | Causal Data Fabric / Recompute Frontier | 変更の影響範囲を把握し、無関係な処理の再計算を避ける基礎 |
+| 高 | Resident Compute Cell / Movement Budget | 不要なデータ移動を減らすが、転送コストも明示して配置を比較する |
+| 高 | 協調キャンセル・期限 | 古い/不要な計算が資源を占有し続けることを防ぐ。基準実行経路の制御契約にもなる |
 
-\`ComputationContract\` はタスクID、意味バージョン、入力IDとバージョン、出力スキーマ、正確性クラス、資源上限、有効期限を保持します。入力はID順の不変タプルに正規化し、契約fingerprintを計算します。
+## 全体原則
 
-1. Security Coreが入力境界とホスト由来の権限を確認します。
-2. Compute Coreが契約を検証します。
-3. 既知の基準実行経路を残します。
-4. 入力・依存バージョンを解決します。
-5. CNFが安全な再利用を証明できるか確認します。証明できなければ計算します。
-6. 実行資源と転送・メモリ予算を満たす候補を選びます。
-7. 実行結果を契約に照らして検証し、鮮度・正当性を満たすものだけを公開します。
-8. 測定結果を、将来の計画改善に使います。
+1. **計算が主役。** 不要な計算・再計算・データ移動をなくすことを目指します。
+2. **正しさはハード制約。** 性能や学習報酬のために、タスクの意味・所有権・結果鮮度を黙って変えません。
+3. **省略には証拠が必要。** キャッシュヒット、時刻の近さ、予測値だけでは計算を省略しません。
+4. **不明なら保守的に。** 依存履歴・データ所在・結果の来歴を確認できなければ、再計算または安全な停止へ戻します。
+5. **全体コストで判断。** 計算、転送、同期、待ち時間、競合、メモリ圧力、計画オーバーヘッドを比較します。エネルギーは時間と混ぜず、独立した制約・指標として扱います。
+6. **データ移動は必要最小限。** データの近くで計算することを優先しますが、移動後に計算した方が全体コストが小さい場合は禁止しません。
+7. **異種資源は論理的に扱う。** CPU・GPU・アクセラレータの役割は固定しません。物理バックエンドの前に、再現可能な論理モデルで検証します。
+8. **基準経路を残す。** 最適化が不明・失敗・期限切れなら、EXACT基準計算に戻すか安全に停止します。
+9. **改善は可逆的に。** AICの学習結果は提案です。独立した検証なしに本番経路を書き換えません。
 
-## 実装済みの基礎機能
+## 実装済み基礎
 
 ### Computation Contract
 
-\`contracts.py\` はタスクの意味、入力バージョン、正確性クラス、資源上限を不変データとして扱います。入力IDの重複、制御文字、不正な資源上限、近似許可なしの近似指定を拒否します。\`BOUNDED_APPROXIMATION\` には明示的な誤差上限が必要です。
-
-### Baseline Executor
-
-\`execution.py\` は最適化を行わず、EXACT契約の処理を呼び出す基準経路です。最適化された結果の比較先を残すための最初の実装であり、まだ一般的な非同期スケジューラやOSアダプターではありません。
+`contracts.py`はタスク意味バージョン、入力ID/バージョン、出力スキーマ、正確性クラス、資源上限を不変データとして扱います。`ResourceBudget`は計算時間、総経過時間、メモリ、転送量、同時実行上限、任意のエネルギー上限を表現します。これらは契約fingerprintに含まれます。
 
 ### CNF — Computational Necessity Field
 
-\`cnf.py\` は \`EXECUTE_EXACT\` と \`REUSE_VALID_RESULT\` を扱います。再利用にはタスク意味バージョン、契約fingerprint、全入力バージョン、結果ID、有効期限を結びつけた \`ComputationEliminationProof\` が必要です。依存状態が不明、入力が変化、証明が不正または期限切れの場合は必ず基準計算へ戻します。
+`cnf.py`は既存結果を再利用できるか検査します。タスク意味、契約fingerprint、全入力バージョン、有効期限に加え、シリアライズ済み出力bytesのSHA-256ダイジェストをproof recordに結び付けます。ダイジェストの生成には`sha256_output_digest()`を使えます。
 
-現段階のproofはローカル参照実装の整合性レコードであり、暗号署名や形式検証済みの数学的証明ではありません。本番では信頼できる結果ストアと独立したproof checkerへの結合が必要です。
+入力が不明・不一致、結果が期限切れ、出力ダイジェストがない/不一致、proofが壊れている場合は`EXECUTE_EXACT`へ戻します。**現在のproofはローカルなメタデータ整合性レコードであり、署名や認証済みproofではありません。** ダイジェストの実データ照合は、将来の信頼できる結果ストア/ホストアダプター側で行う必要があります。永続化、独立した信頼済みchecker、署名付きprovenanceは未実装です。
 
-### Causal Data Fabric
+### Causal Data Fabric / Recompute Frontier
 
-\`causal.py\` は「前提ノード → 影響を受けるノード」の有向非巡回グラフを保持し、変更されたノードから下流の影響範囲を計算します。未知ノードや依存履歴不足は「影響なし」と判断せず、全体再計算を要求します。ノード数・辺数を上限で制限します。
+`causal.py`は前提ノードから依存先へのDAG、ノードの現在バージョン、compare-and-swap形式の変更イベント、影響を受ける下流ノードのtopological recompute orderを保持します。`first_wave`は先行する再計算を待たずに開始できる最初の集合です。未知ノードや古いversionを指定した変更は、履歴不明として全体再計算を要求し、状態を勝手に更新しません。
 
-### Heterogeneous Compute Fabric
+現在のグラフと変更sequenceはプロセス内メモリに限られます。永続イベントログ、Causal Compression、Recompute Frontierの分散実行、full-recompute oracleによる同値性検証は未実装です。
 
-\`fabric.py\` は初期段階として、単一タスクを単一の論理資源に配置します。利用可能性、操作適合性、計算時間、メモリ、転送量のハード上限を確認した後、秒単位で比較可能な時間コストを最小化します。エネルギーは秒と足し合わせず、独立した測定値として保持します。複数GPU分散や物理デバイス実行を実装したものではありません。
+### Stationary Data Architecture — Resident Compute Cell / Movement Budget
 
-## 以後実装する計算技術
+`locality.py`は`ResidentComputeCell`内にあるデータの正確なversionと容量を記述し、必要入力をターゲット資源に移動するbyte数・推定時間・移動元を計算します。正確なversionのローカルコピーは移動ゼロとして扱います。所在が不明な入力や経路がない入力を、無料で利用可能とはみなしません。
 
-- **CNF:** proofの永続化、失効、入力・依存の完全な由来確認、敵対的テスト。
-- **Causal Data Fabric:** Impact Radius、Causal Compression、Recompute Frontier。過小評価より保守的な過大評価を優先。
-- **Stationary Data Architecture:** Resident Compute Cell、Predictive Placement、Boundary Fusion、Movement Budget。転送込みの純利益を測定。
-- **Essence Gate / Precision Intelligence:** EXACT・近似・暫定・助言の契約を守り、明示許可なしに精度を下げない。
-- **CRP / TCF:** 暫定結果の検証・精密化と、公開時点の鮮度・期限を管理。
-- **Precision Debt:** 誤差伝播を数学的に説明できない場合は再計算。
-- **Dynamic Hierarchy / Floating Core:** coordinator役割を適応させるが、epoch/leaseで古いcoordinatorの公開を防ぐ。
-- **Redundancy:** タスクのRPO/RTOに応じてcheckpoint、replica、failoverを選ぶ。単一マシン内の複数プロセスをホスト障害耐性とは呼ばない。
-- **Health / Anomaly:** 決定的な不変条件チェックを先にし、EWMA/CUSUM/MAD等の統計値を認可判断に使わない。
-- **Constrained Learning / Safe Self-Evolution:** 事前承認済みの可逆な選択だけを提案し、独立した安全シールドとrollbackを必須にする。
+`fabric.py`の`select_resource()`はこのlocality estimateを受け取り、計算・転送・同期・競合・queue wait・メモリ圧力・planning overheadを含む総時間で候補を比較します。資源の稼働枠、契約上の並列度上限、計算/総時間/転送/メモリ/エネルギーのhard limitも確認します。エネルギー値が必須なのに測定値がない候補は除外します。
 
-これらの後半機能は、すべてが実装済みという意味ではありません。現在のコードとテストで確認できる範囲だけを実装済みとします。
+これは配置判断用の静的参照モデルです。実データの転送、resident cacheの更新/eviction、DMA、coherence、物理GPU配置はまだ実行しません。transfer linkの帯域/latencyは外部の測定値として与える必要があります。
 
-## Security Coreとの関係
+### Baseline Executor / Cooperative Cancellation
 
-Security CoreはCompute Coreの上位目的ではなく、要求の入口、資源アクセス、アダプター実行、結果公開、保存データ、復旧を保護する不可欠な横断基盤です。ホストOS/runtimeがプロセスID、メモリ分離、ユーザー権限、ドライバー・デバイスアクセスの最終権限を保持します。Compute Coreは権限を自分で付与できません。
+`execution.py`は`EXACT`専用の基準実行経路に協調キャンセルと単調時計ベースのdeadlineを追加します。長時間処理は`execute_cooperative()`に`ExecutionContext`を受け取り、安全な地点で`checkpoint()`を呼ぶ必要があります。通常の`execute()`でも開始前・完了後に期限を検査します。
 
-詳細な境界と運用上の保証は [security/README.md](../security/README.md) と [security/ASSURANCE.md](../security/ASSURANCE.md) を参照してください。
+**任意のPython関数を強制終了させる機能ではありません。** 協調checkpointを呼ばないblocking処理は途中停止できず、終了後に期限超過が検出されます。強制キャンセルは将来の隔離されたhost/runtime adapterで実装する必要があります。
+
+## AIC / Security Coreとの関係
+
+1. Security Coreが要求境界とホスト由来の権限を検証します。
+2. Compute Coreが契約を検証し、CNF・因果影響・locality・資源コストから計画を選びます。
+3. AICは候補を提案できますが、Compute Coreの契約制約と独立した安全シールドを越えられません。
+4. Compute Coreが実行し、結果の鮮度・完全性・来歴確認を経て公開します。
+5. 不明・期限切れ・不正な計画はEXACT基準経路または安全停止へ戻します。
 
 ## 実行とテスト
 
-\`\`\`bash
+```bash
 cd core
 python -m pip install -e .
-python -m unittest discover -s tests -v
-\`\`\`
+python -m compileall -q src tests
+python -X faulthandler -m unittest discover -s tests -v
+```
 
-初期コードはPython 3.11以上、標準ライブラリのみで動作します。現在の範囲は単一プロセス内の参照実装であり、分散実行・ネイティブABI・物理GPUアクセスは対象外です。
+Python 3.11以上、標準ライブラリのみで動作します。現在の範囲は単一プロセスの参照実装です。分散実行・物理デバイス制御・永続結果ストア・production host adapterは対象外です。
