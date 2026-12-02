@@ -45,6 +45,17 @@ The host OS/runtime remains the authority for process isolation, memory protecti
 | RL reward hacking favors throughput while violating task contracts | Enforce hard constraints outside reward; reject action before execution |
 | Stale or compromised RL model proposes an unsafe action | Verify model provenance and pass every action through the independent shield |
 
+## PACF Guard reference-package risks
+
+- The local active-defense adapter is only as trustworthy as the host adapter supplied by the integrator; it must never be wired to arbitrary remote commands.
+- Statistical anomaly scores can false-positive and must not be treated as proof of compromise.
+- The in-memory hash-chain ledger can be rewritten by a sufficiently privileged host attacker; external signed/WORM anchoring is needed for stronger assurance.
+- Technical-principal attribution can be invalidated by stolen credentials, shared workloads, or host compromise and must not be treated as personal attribution.
+- The tarpit prototype allocates only bounded local in-memory leases; a network-facing decoy requires a separately isolated, reviewed service.
+- The Tor adapter trusts a configured local Tor service and exact-host allow-list; it does not guarantee anonymity against endpoint, browser, DNS, traffic-correlation, or host compromise risks.
+- DQN/GAN models can be poisoned, overfit, or behave unpredictably outside their evaluation distribution; neither may control trust roots, permissions, or authoritative recovery.
+- The qubit/entanglement module is a classical simulator and has no quantum-security value.
+
 ## Required controls
 
 - Least privilege and deny-by-default capability checks.
