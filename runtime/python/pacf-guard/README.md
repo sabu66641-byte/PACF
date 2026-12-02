@@ -37,6 +37,7 @@ PACF does not install or manage a Tor daemon. Configure an allow-list of exact H
 
 The package includes boundary-focused negative tests in `tests/test_security_regression.py`. They check that forbidden actions are rejected before dispatch, including:
 - a low-privilege caller requesting an operation outside its capability;
+- commands submitted outside the required validation/authorization order;
 - unknown privilege-like command names and action IDs;
 - failover without a verified/fenced standby and an explicit task contract;
 - exact maximum payload acceptance and maximum-plus-one rejection;
@@ -91,4 +92,4 @@ No code can guarantee maximum security. Production deployment requires a threat 
 
 ## Unit-test baseline
 
-The original reference package passed 39 unit tests locally before the additional negative boundary cases were added. The expanded test count is reported by the current CI run rather than assumed here. The tests cover policy ordering, local active-defense dispatch, event-chain integrity and lineage, technical-principal attribution boundaries, bounded decoy leases, Tor destination policy, anomaly detectors, shielded Double DQN training, telemetry-only GAN generation, and Bell-pair simulation. The CI workflow reruns the suite across supported Python versions.
+The package currently contains 56 unit-test cases, including 15 dedicated negative security regression cases. The passing status for this expanded suite is determined by the active CI run, not inferred from the test count. The tests cover policy ordering, local active-defense dispatch, event-chain integrity and lineage, technical-principal attribution boundaries, bounded decoy leases, Tor destination policy, anomaly detectors, shielded Double DQN training, telemetry-only GAN generation, and Bell-pair simulation. The CI workflow reruns the suite across supported Python versions.
