@@ -1,0 +1,76 @@
+name: PACF reproducible build and artifact signing
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "runtime/python/pacf-guard/**"
+      - ".github/workflows/reproducible-build-sign.yml"
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-audit-sign:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: runtime/python/pacf-guard
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install pinned build backend and SBOM tools
+        run: python -m pip install setuptools==84.2.1 cyclonedx-bom==7.6.0
+      - name: Build wheel twice with a fixed source epoch
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH=1767225600
+          mkdir -p "$RUNNER_TEMP/pacf-dist-a" "$RUNNER_TEMP/pacf-dist-b" artifacts
+          python -m pip wheel --no-deps --no-build-isolation --no-cache-dir             --wheel-dir "$RUNNER_TEMP/pacf-dist-a" .
+          rm -rf build src/pacf_guard.egg-info pacf_guard.egg-info
+          python -m pip wheel --no-deps --no-build-isolation --no-cache-dir             --wheel-dir "$RUNNER_TEMP/pacf-dist-b" .
+          WHEEL_A="$(find "$RUNNER_TEMP/pacf-dist-a" -maxdepth 1 -name '*.whl' -print -quit)"
+          WHEEL_B="$(find "$RUNNER_TEMP/pacf-dist-b" -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$WHEEL_A" && test -n "$WHEEL_B"
+          cmp --silent "$WHEEL_A" "$WHEEL_B"
+          cp "$WHEEL_A" artifacts/
+          echo "Two clean builds produced byte-identical wheel files." >> "$GITHUB_STEP_SUMMARY"
+      - name: Audit runtime dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/pacf-runtime"
+          "$RUNNER_TEMP/pacf-runtime/bin/python" -m pip install .
+          "$RUNNER_TEMP/pacf-runtime/bin/python" -m pip install "requests[socks]>=2.31,<3"
+          python -m pip install pip-audit==2.10.1
+          SITE_PACKAGES="$("$RUNNER_TEMP/pacf-runtime/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          pip-audit --path "$SITE_PACKAGES" --strict --progress-spinner off
+      - name: Generate SBOM for the packaged runtime environment
+        run: |
+          cyclonedx-py environment "$RUNNER_TEMP/pacf-runtime/bin/python"             --spec-version 1.6             --output-format JSON             --output-file artifacts/pacf-guard.cdx.json             --output-reproducible
+      - name: Create artifact checksums
+        run: |
+          cd artifacts
+          sha256sum *.whl *.cdx.json > SHA256SUMS
+      - name: Sign wheel, SBOM, and checksums with Sigstore
+        if: github.event_name != 'pull_request'
+        uses: sigstore/gh-action-sigstore-python@v3.4.0
+        with:
+          inputs: runtime/python/pacf-guard/artifacts/*.whl runtime/python/pacf-guard/artifacts/*.cdx.json runtime/python/pacf-guard/artifacts/SHA256SUMS
+      - name: Upload reproducible artifacts and signature bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacf-guard-reproducible-signed
+          path: runtime/python/pacf-guard/artifacts/
+          if-no-files-found: error
+          retention-days: 90
