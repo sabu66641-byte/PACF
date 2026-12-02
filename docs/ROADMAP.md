@@ -85,11 +85,48 @@
 
 **Exit criteria:** automated plan changes are inspectable, reproducible, bounded, and reversible.
 
+## Phase 9 — Health telemetry and anomaly detection
+
+- [ ] Define a privacy-minimized, versioned health-event schema.
+- [ ] Implement deterministic invariant and integrity checks first.
+- [ ] Prototype EWMA/CUSUM and rolling median/MAD for selected metrics.
+- [ ] Define hysteresis, unknown-signal behavior, and response severity.
+- [ ] Test false positives, workload drift, missing telemetry, and poisoned baselines.
+- [ ] Measure detector CPU, memory, energy, and detection delay.
+
+**Exit criteria:** supported fault/drift scenarios are detected with documented false-positive/false-negative behavior and bounded overhead; hard invariant failures trigger deterministic containment.
+
+## Phase 10 — Redundancy and fault tolerance
+
+- [ ] Define task-level RPO/RTO and redundancy-profile contracts.
+- [ ] Implement versioned checkpoints and integrity validation for a limited task type.
+- [ ] Simulate active worker, coordinator, and storage failures with logical nodes on one machine.
+- [ ] Add epochs/leases and stale-writer fencing.
+- [ ] Test duplicate delivery and side-effect idempotency/deduplication.
+- [ ] Measure recovery time, recovery point, storage/transfer amplification, and foreground interference.
+
+**Exit criteria:** a documented fault model is recovered within measured RPO/RTO without conflicting authoritative publication or violating task correctness. Single-machine simulation does not count as protection against host-wide failure.
+
+## Phase 11 — Constrained reinforcement learning
+
+- [ ] Define a finite, schema-validated set of reversible action templates.
+- [ ] Implement an independent deterministic safety shield and baseline policy.
+- [ ] Build offline replay/simulation datasets with provenance and privacy filtering.
+- [ ] Compare a compact initial contextual policy against fixed heuristics.
+- [ ] Run shadow evaluation before any canary action.
+- [ ] Add out-of-distribution abstention, rollback, poisoning, and reward-hacking tests.
+- [ ] Measure model inference overhead, fairness, correctness, and net utility.
+
+**Exit criteria:** the learner demonstrates repeatable benefit on held-out workloads, never violates hard invariants, and falls back safely under uncertainty or model failure. It cannot control security policy, trust roots, or recovery authority.
+
 ## Cross-phase requirements
 
 - PACF overhead and idle footprint are first-class metrics.
 - Correctness is never traded away silently for speed.
-- A no-PACF baseline remains available.
+- A no-PACF deterministic baseline remains available.
 - Physical heterogeneous hardware comes after a single-machine prototype is reliable.
 - Platform adapters are added incrementally; no OS/GPU vendor is assumed universally available.
+- Redundancy must account for correlated failure domains, not merely process count.
+- Anomaly scores are not treated as proof of compromise or as authorization.
+- RL training is optional/offline; runtime inference is bounded and demand-loaded.
 - No phase is declared 100% from documentation alone.
