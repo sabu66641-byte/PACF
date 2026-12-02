@@ -31,6 +31,14 @@ PACF is not an OS kernel, hypervisor, driver, or hardware security boundary repl
 
 ## 2. Control and execution planes
 
+### Boundary plane
+
+- **Ingress adapters:** accept bounded, versioned request envelopes and normalize application-specific protocols.
+- **Identity handoff:** obtain caller identity from the trusted host adapter; request payloads cannot assert their own identity or privilege.
+- **Capability gate:** authorize the exact operation, target resource, scope, and lifetime before dispatch.
+- **ABI/platform adapters:** translate typed operations to supported host APIs without widening authority.
+- **Response gate:** validate output bounds, versions, ownership, freshness, and provenance before returning results.
+
 ### Decision/control plane
 
 - **CNF:** evaluates whether work is required, reusable, reducible, or safely eliminable.
@@ -56,16 +64,16 @@ The control plane must remain lightweight. Expensive analysis, training, and adv
 
 ## 3. Core execution lifecycle
 
-1. Receive a task with declared inputs, dependencies, output contract, deadline, permitted precision, and recovery requirements.
-2. Validate the contract, capabilities, and input/dependency versions.
-3. Ask CNF whether a valid prior result can be reused or whether a safe subset is sufficient.
-4. Use causal impact analysis to identify affected outputs.
-5. Select data placement, redundancy profile, and execution location using total compute, transfer, synchronization, storage, and recovery cost.
-6. Execute at the precision allowed by the task contract.
-7. If provisional output is permitted, optionally verify/refine it asynchronously.
-8. Run health/integrity checks and validate result freshness before publication.
-9. Record minimized, versioned telemetry; an optional learner may propose an approved plan for a future task epoch.
-10. Keep a known-safe deterministic fallback and rollback path.
+1. Receive a bounded, versioned request envelope from an integrated application adapter.
+2. Parse and validate size, encoding, schema, operation ID, sequence, and resource-reference syntax.
+3. Obtain the actual caller identity from a trusted host integration; ignore caller-supplied privilege booleans.
+4. Authorize the exact capability, resource, scope, epoch, and deadline.
+5. Validate contract, dependency versions, ABI compatibility, and resource limits.
+6. Ask CNF whether a valid prior result can be reused or whether a safe subset is sufficient.
+7. Select data placement, redundancy profile, and execution location using total compute, transfer, synchronization, storage, and recovery cost.
+8. Execute only through the registered host adapter under the granted capability.
+9. Validate output bounds, status, provenance, integrity, freshness, and side-effect semantics before publication.
+10. Record minimized telemetry; an optional learner may propose an approved plan for a future epoch. Keep a known-safe fallback and rollback path.
 
 ## 4. Resilience and adaptation loop
 
