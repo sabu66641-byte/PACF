@@ -69,6 +69,20 @@ class TracebackTests(unittest.TestCase):
         self.assertIsNone(report.technical_principal)
         self.assertEqual(report.confidence, 0.0)
 
+    def test_attribution_evidence_count_is_bounded(self):
+        evidence = [
+            AttributionEvidence(
+                kind=EvidenceKind.MTLS_PRINCIPAL,
+                technical_principal="service:bounded",
+                verified=True,
+                independent_source=f"source-{index}",
+                note_code="verified",
+            )
+            for index in range(257)
+        ]
+        with self.assertRaises(ValueError):
+            AttributionEngine().assess(evidence)
+
     def test_attribution_reports_service_principal_not_person(self):
         report = AttributionEngine().assess([
             AttributionEvidence(
