@@ -94,6 +94,14 @@ class DefenseTests(unittest.TestCase):
                 ShieldContext(standby_verified_and_fenced=True),
             )
 
+    def test_policy_shield_rejects_boolean_and_float_coercion(self):
+        shield = PolicyShield()
+        context = ShieldContext()
+        with self.assertRaises(TypeError):
+            shield.validate(True, context)
+        with self.assertRaises(TypeError):
+            shield.validate(1.0, context)
+
 
 if __name__ == "__main__":
     unittest.main()
