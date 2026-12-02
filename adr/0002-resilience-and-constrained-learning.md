@@ -1,6 +1,6 @@
 # ADR 0002: Redundancy, anomaly detection, and constrained reinforcement learning
 
-- **Status:** Proposed architectural decision
+- **Status:** Accepted as an architectural direction; implementation deferred
 - **Date:** 2026-12-02
 
 ## Context
@@ -15,6 +15,7 @@ PACF already defines adaptive placement, safe self-evolution, and verified self-
 4. Keep hard safety constraints outside the learned reward/policy. The learner cannot grant permissions, weaken correctness, bypass CNF proof obligations, or control trust roots.
 5. Train offline/replay first, then shadow, canary, and bounded rollout. Always retain a deterministic baseline.
 6. Keep these features modular and demand-loaded to preserve PACF's lightweight-core requirement.
+7. Start on one machine with simulated logical failure domains; do not claim host-level fault tolerance until replicas are independently placed and tested.
 
 ## Consequences
 
