@@ -63,7 +63,7 @@ jobs:
           cd artifacts
           sha256sum *.whl *.cdx.json > SHA256SUMS
       - name: Sign wheel, SBOM, and checksums with Sigstore
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: sigstore/gh-action-sigstore-python@v3.4.0
         with:
           inputs: runtime/python/pacf-guard/artifacts/*.whl runtime/python/pacf-guard/artifacts/*.cdx.json runtime/python/pacf-guard/artifacts/SHA256SUMS
