@@ -16,11 +16,13 @@ See:
 - [Integrity and Recovery](INTEGRITY_RECOVERY.md)
 - [Secret Handling](SECRET_HANDLING.md)
 
+The core directory also defines [Redundancy](../core/REDUNDANCY.md), [Anomaly Detection](../core/ANOMALY_DETECTION.md), and [Constrained Reinforcement Learning](../core/REINFORCEMENT_LEARNING.md). Those mechanisms must remain subordinate to the security invariants in this directory.
+
 ## Security principles
 
 1. Deny by default; grant the minimum capability needed for one task and duration.
 2. Preserve host OS process, memory, device, and user-permission boundaries.
-3. Treat task descriptions, cache entries, telemetry, and candidate plans as untrusted input.
+3. Treat task descriptions, cache entries, telemetry, learned policies, and candidate plans as untrusted input.
 4. Verify provenance and integrity before executing or restoring artifacts.
 5. Keep security policy and trust roots outside the authority of self-optimization.
 6. Fail closed to an authorized baseline path when trust or correctness is uncertain.
@@ -29,4 +31,4 @@ See:
 
 ## Current maturity
 
-These are requirements and design proposals. No self-healing agent, cryptographic verifier, sandbox, secret vault, signed release pipeline, or automated recovery mechanism is implemented merely by adding these documents.
+These are requirements and design proposals. No self-healing agent, cryptographic verifier, sandbox, secret vault, signed release pipeline, anomaly detector, redundancy manager, or reinforcement-learning controller is implemented merely by adding these documents.
