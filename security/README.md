@@ -1,45 +1,44 @@
-# PACF Security Architecture
+# PACF Security Core
 
-**Status:** security design baseline; controls are not yet implemented or independently audited.
+**Role:** mandatory foundational security architecture for the Compute Core  
+**Status:** design baseline; implementation and independent assurance are incomplete
 
-This directory defines how PACF should protect trust boundaries, sensitive material, runtime integrity, and recovery behavior. It is not a certification or a claim of production security.
+PACF's primary objective is computational optimization. The Security Core protects the inputs, authority, execution paths, host interfaces, artifacts, and results required for that optimization to remain correct and safe.
 
-## Important repository visibility rule
+This directory contains public-safe security architecture and governance documents. It must not contain passwords, API tokens, private keys, recovery codes, confidential customer data, or genuinely restricted implementation details. The repository is public.
 
-The PACF repository is currently public. Therefore this directory contains only **public-safe security architecture**. Do not commit passwords, API tokens, private keys, recovery codes, confidential customer data, or genuinely restricted implementation details here.
+## Start here
 
-See:
-- [PACF Boundary Model](../docs/BOUNDARY_MODEL.md)
-- [Security Assurance Gates](../docs/SECURITY_ASSURANCE.md)
+- [Security Core architecture](SECURITY_CORE.md) — purpose, responsibilities, invariants, and relationship to Compute Core.
+- [Threat Model](THREAT_MODEL.md) — assets, trust assumptions, threat scenarios, and residual risk.
+- [Trust Boundaries](TRUST_BOUNDARIES.md) — trust domains and boundary requirements.
+- [Information Classification](CLASSIFICATION.md) — public-safe information handling.
+- [Secret Handling](SECRET_HANDLING.md) — secret-management requirements.
+- [Self-Healing and Recovery](SELF_HEALING.md) — safe recovery boundaries.
+- [Integrity and Recovery](INTEGRITY_RECOVERY.md) — artifact integrity and restoration.
+
+Related cross-cutting assurance:
+- [Boundary Model](../docs/BOUNDARY_MODEL.md)
 - [Boundary Request Envelope](../spec/BOUNDARY_ENVELOPE.md)
-- [Information Classification](CLASSIFICATION.md)
-- [Threat Model](THREAT_MODEL.md)
-- [Trust Boundaries](TRUST_BOUNDARIES.md)
-- [Self-Healing and Recovery](SELF_HEALING.md)
-- [Integrity and Recovery](INTEGRITY_RECOVERY.md)
-- [Secret Handling](SECRET_HANDLING.md)
-
-The core directory also defines [Redundancy](../core/REDUNDANCY.md), [Anomaly Detection](../core/ANOMALY_DETECTION.md), and [Constrained Reinforcement Learning](../core/REINFORCEMENT_LEARNING.md). Those mechanisms must remain subordinate to the security invariants in this directory.
+- [Security Assurance Gates](../docs/SECURITY_ASSURANCE.md)
 
 ## Security principles
 
-1. Deny by default; grant the minimum capability needed for one task and duration.
-2. Preserve host OS process, memory, device, and user-permission boundaries.
-3. Treat task descriptions, cache entries, telemetry, learned policies, and candidate plans as untrusted input.
-4. Verify provenance and integrity before executing or restoring artifacts.
-5. Keep security policy and trust roots outside the authority of self-optimization.
-6. Fail closed to an authorized baseline path when trust or correctness is uncertain.
+1. Deny by default; grant only the minimum host-authorized capability for the required task, resource, scope, and duration.
+2. Preserve host OS process, memory, identity, user-permission, and device-access boundaries.
+3. Treat task descriptions, cache entries, telemetry, learned policies, plans, and adapters as untrusted until validated.
+4. Verify provenance and integrity before executing, publishing, or restoring artifacts.
+5. Keep trust roots, authorization policy, and independent validators outside the authority of self-optimization.
+6. Fail closed when protected authority or correctness is uncertain.
 7. Make recovery bounded, observable, auditable, and reversible.
-8. Keep secrets outside source control, including public and private Git history.
+8. Keep secrets outside source control and ordinary telemetry.
 
 ## Reference-code boundary
 
-The optional [PACF Guard package](../runtime/python/pacf-guard/README.md) provides limited local-defense and research prototypes. It does not replace host authentication, authorization, process/device isolation, key management, durable audit storage, Tor deployment controls, or independent security review. The hash-chain ledger is in-memory and not tamper-proof against a compromised host. Attribution refers only to technical principals, not people.
+The optional [PACF Guard package](../runtime/python/pacf-guard/README.md) provides limited local-defense and research prototypes. It does not implement the full Security Core and does not replace host authentication, authorization, process/device isolation, key management, durable audit storage, or independent security review.
 
-## Automated assurance gates
+## Current assurance boundary
 
-The CI policy and test suite are described in [Security Assurance](../docs/SECURITY_ASSURANCE.md). Negative regression tests and coverage-guided fuzz targets cover the current Python reference parsers. CodeQL/Bandit, dependency auditing, SBOM generation, reproducible builds, and Sigstore signing are wired as CI jobs. ASan/UBSan/TSan are pending until native code and native test targets exist; Python debug-allocator tests are not a substitute.
+Negative regression tests, bounded fuzz targets, SAST, dependency auditing, SBOM generation, reproducible builds, and Sigstore signing are wired for the current Python reference surfaces. Native ASan/UBSan/TSan execution is pending native C/C++ sources and test targets. Host-backed identity, device/ABI integration, deployment fault injection, and independent review remain open requirements.
 
-## Current maturity
-
-These are requirements and design proposals. No self-healing agent, cryptographic verifier, sandbox, secret vault, signed release pipeline, anomaly detector, redundancy manager, or reinforcement-learning controller is implemented merely by adding these documents.
+Security is a foundational release gate, not the top-level product purpose. Its controls remain mandatory regardless of performance targets.
