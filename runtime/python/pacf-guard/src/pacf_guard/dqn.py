@@ -53,6 +53,10 @@ class DoubleDQNAgent:
             raise ValueError("invalid exploration parameters")
         if not 32 <= replay_capacity <= 50_000:
             raise ValueError("replay_capacity must be within 32..50000")
+        # Bound replay memory by feature slots rather than entry count alone.
+        # Each transition stores current and next state vectors.
+        max_capacity_for_state = max(32, min(8192, 262_144 // (2 * state_size)))
+        self.replay_capacity = min(replay_capacity, max_capacity_for_state)
         self.state_size = state_size
         self.action_count = action_count
         self.learning_rate = learning_rate
@@ -64,7 +68,7 @@ class DoubleDQNAgent:
         self.online = MLP([state_size, hidden_size, hidden_size, action_count], seed=seed)
         self.target = MLP([state_size, hidden_size, hidden_size, action_count], seed=seed + 1)
         self.target.soft_update_from(self.online, 1.0)
-        self.replay: deque[Experience] = deque(maxlen=replay_capacity)
+        self.replay: deque[Experience] = deque(maxlen=self.replay_capacity)
         self.rejected_unsafe_transitions = 0
 
     def _state(self, state: Iterable[float]) -> tuple[float, ...]:
