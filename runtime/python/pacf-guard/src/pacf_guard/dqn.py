@@ -11,6 +11,7 @@ from collections import deque
 from dataclasses import dataclass
 import math
 import random
+from itertools import islice
 from typing import Iterable
 
 from ._mlp import MLP
@@ -67,7 +68,12 @@ class DoubleDQNAgent:
         self.rejected_unsafe_transitions = 0
 
     def _state(self, state: Iterable[float]) -> tuple[float, ...]:
-        values = tuple(float(x) for x in state)
+        # Consume at most state_size + 1 items so an infinite/hostile iterable
+        # cannot force unbounded allocation before dimensionality is checked.
+        try:
+            values = tuple(float(x) for x in islice(iter(state), self.state_size + 1))
+        except TypeError as exc:
+            raise ValueError("state must be a finite iterable of numeric features") from exc
         if len(values) != self.state_size or not all(math.isfinite(x) for x in values):
             raise ValueError("state has invalid size or non-finite features")
         if any(abs(x) > 1.0 for x in values):
@@ -111,12 +117,16 @@ class DoubleDQNAgent:
         safety_violation: bool = False,
     ) -> bool:
         """Store only transitions that already passed the deterministic shield."""
+        if type(done) is not bool:
+            raise TypeError("done must be bool")
         if safety_violation:
             self.rejected_unsafe_transitions += 1
             return False
         active_shield = shield or PolicyShield()
         current_allowed = active_shield.allowed_actions(shield_context)
-        chosen = SafeAction(action)
+        # Revalidate every transition through the same deterministic shield
+        # used by action selection; bool/float coercion is deliberately denied.
+        chosen = active_shield.validate(action, shield_context)
         if chosen not in current_allowed or SafeAction.BASELINE not in current_allowed:
             self.rejected_unsafe_transitions += 1
             return False
