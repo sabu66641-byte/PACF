@@ -2,6 +2,12 @@
 
 A phase is complete only when its exit criteria are demonstrated by reproducible tests and measurements. Architecture documents are not implementation evidence.
 
+## Three Core ownership
+
+- **Compute Core (primary):** Phases 0–8 own computation contracts, necessity, causal impact, locality, precision, temporal execution, and heterogeneous planning.
+- **Security Core (supporting trust foundation):** Phases 12–13 and controls across every phase own host-backed authority, integrity, provenance, assurance, and authorization of sensitive side effects.
+- **Adaptive Intelligence Core (AIC):** Phases 9–11 own health-informed adaptation, recovery coordination, and constrained reinforcement-learning integration. AIC proposes; it does not independently authorize or execute privileged actions.
+
 ## Phase 0 — Compute foundation and baseline
 
 - [x] Define a versioned, platform-neutral Computation Contract (initial Python reference contract).
@@ -71,32 +77,39 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Add coordinator epochs/leases, migration, and stale-writer fencing.
 - [ ] Demonstrate net benefit over a stable single-node baseline.
 
-## Phase 8 — Safe self-evolution
+## Phase 8 — Safe self-evolution (Compute Core + AIC)
 
 - [ ] Generate bounded candidate execution plans from fixed schemas.
 - [ ] Validate via isolated replay, reference comparison, and shadow mode.
 - [ ] Adopt only independently validated plans with provenance and rollback.
 
-## Phase 9 — Health telemetry and anomaly detection
+## Phase 9 — AIC health telemetry and anomaly detection
 
 - [ ] Define a privacy-minimized, versioned health-event schema.
 - [ ] Implement deterministic invariant checks before statistical detectors.
 - [ ] Add EWMA/CUSUM/rolling median-MAD with calibrated thresholds and bounded overhead.
-- [ ] Keep anomaly scores out of authorization decisions.
+- [ ] Keep anomaly scores out of authorization decisions; corroborate signals before recovery proposals.
 
-## Phase 10 — Redundancy and fault tolerance
+## Phase 10 — AIC-coordinated recovery and fault tolerance
 
+- [x] Add an initial bounded recovery proposal state machine with staging, verification gates, manual hold, canary, and rollback states.
 - [ ] Define task-level RPO/RTO and redundancy contracts.
 - [ ] Implement versioned checkpoints and integrity checks for a limited task type.
 - [ ] Simulate logical worker, coordinator, and storage failures.
 - [ ] Add epoch fencing, idempotency, deduplication, and recovery measurements.
+- [ ] Implement independently authorized host/Security Core recovery adapters and durable audit.
 
-## Phase 11 — Constrained reinforcement learning
+**Current status:** AIC emits bounded proposals only. It does not execute recovery operations or provide production self-healing. Security Core/host authority must independently authorize each side effect.
 
-- [ ] Define finite, schema-validated, reversible planner actions.
-- [ ] Implement an independent deterministic safety shield and baseline policy.
-- [ ] Train offline/replay first, then shadow and bounded canary.
+## Phase 11 — AIC constrained deep reinforcement learning
+
+- [x] Define finite, schema-validated planner actions and an independent deterministic safety shield.
+- [x] Add a bounded in-memory experience replay foundation and policy adapter interface.
+- [ ] Implement an optional DQN/PPO or other deep-RL trainer with versioned model artifacts.
+- [ ] Train offline/replay first, then shadow and bounded canary; retain deterministic baseline.
 - [ ] Test distribution shift, poisoning, reward hacking, rollback, fairness, and inference overhead.
+
+**Current status:** integration contracts and replay storage exist; no neural network, optimizer, training loop, or trained model is included.
 
 ## Phase 12 — Optional Python defensive/research reference package
 
@@ -105,7 +118,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Add host-backed identity, durable audit storage, signed artifact provenance, and deployment-level fault injection before production use.
 - [ ] Benchmark import cost, package size, memory, CPU, idle footprint, false positives, and learning quality.
 
-**Current status:** experimental reference package; separate from the Compute Core and not a complete production Security Core.
+**Current status:** experimental reference package; separate from the complete production Security Core.
 
 ## Phase 13 — Security assurance and adversarial verification
 
@@ -115,12 +128,13 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Add native parser/ABI fuzz targets and execute ASan/UBSan/TSan when native adapters are introduced.
 - [ ] Verify signatures/provenance in the release consumer path and compare independent builders.
 - [ ] Test real host-backed identity, permissions, device/ABI ownership, and deployment failure boundaries.
+- [ ] Add adversarial tests for AIC policy/model provenance and recovery proposal integration.
 
 ## Cross-phase requirements
 
-- Computation is PACF's primary purpose; security is the indispensable supporting foundation.
-- Correctness, authorization, ownership, and freshness are hard constraints, never weighted away for speed.
+- Computation is PACF's primary purpose; security is the indispensable supporting foundation; AIC improves adaptation and recovery.
+- Correctness, authorization, ownership, and freshness are hard constraints, never weighted away for speed or reward.
 - Keep a deterministic baseline and conservative fallback.
 - Physical heterogeneous hardware follows a reproducible single-machine prototype.
-- Measure PACF's own active overhead and idle footprint.
+- Measure PACF's own active overhead and idle footprint, including AIC inference/replay/recovery overhead.
 - No phase is complete from documentation alone.
