@@ -9,6 +9,9 @@ This directory defines how PACF should protect trust boundaries, sensitive mater
 The PACF repository is currently public. Therefore this directory contains only **public-safe security architecture**. Do not commit passwords, API tokens, private keys, recovery codes, confidential customer data, or genuinely restricted implementation details here.
 
 See:
+- [PACF Boundary Model](../docs/BOUNDARY_MODEL.md)
+- [Security Assurance Gates](../docs/SECURITY_ASSURANCE.md)
+- [Boundary Request Envelope](../spec/BOUNDARY_ENVELOPE.md)
 - [Information Classification](CLASSIFICATION.md)
 - [Threat Model](THREAT_MODEL.md)
 - [Trust Boundaries](TRUST_BOUNDARIES.md)
@@ -32,6 +35,10 @@ The core directory also defines [Redundancy](../core/REDUNDANCY.md), [Anomaly De
 ## Reference-code boundary
 
 The optional [PACF Guard package](../runtime/python/pacf-guard/README.md) provides limited local-defense and research prototypes. It does not replace host authentication, authorization, process/device isolation, key management, durable audit storage, Tor deployment controls, or independent security review. The hash-chain ledger is in-memory and not tamper-proof against a compromised host. Attribution refers only to technical principals, not people.
+
+## Automated assurance gates
+
+The CI policy and test suite are described in [Security Assurance](../docs/SECURITY_ASSURANCE.md). Negative regression tests and coverage-guided fuzz targets cover the current Python reference parsers. CodeQL/Bandit, dependency auditing, SBOM generation, reproducible builds, and Sigstore signing are wired as CI jobs. ASan/UBSan/TSan are pending until native code and native test targets exist; Python debug-allocator tests are not a substitute.
 
 ## Current maturity
 
