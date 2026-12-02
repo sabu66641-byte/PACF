@@ -97,6 +97,16 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertEqual(result.action, DefenseAction.DENY)
         self.assertIsNone(result.local_component_id)
 
+    def test_unexpected_command_order_is_rejected_before_identity_or_dispatch(self):
+        result = self.engine.evaluate(self.context(
+            call_order_valid=False,
+            authenticated=True,
+            authorized=True,
+            integrity_valid=True,
+        ))
+        self.assertEqual(result.action, DefenseAction.DENY)
+        self.assertIn("invalid_call_order", result.reason_codes)
+
     def test_policy_context_rejects_truthy_non_boolean_values(self):
         with self.assertRaises(TypeError):
             ShieldContext(background_work_present="yes")  # type: ignore[arg-type]
