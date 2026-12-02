@@ -2,6 +2,8 @@
 
 **Status:** architecture specifications; no runtime implementation is implied.
 
+PACF's top-level role is a cross-platform mediation and trust-boundary layer between applications and host OS/runtime/driver/hardware facilities. This directory records the computation, resilience, and adaptation mechanisms that operate behind that boundary. See [Boundary Model](../docs/BOUNDARY_MODEL.md).
+
 This directory records the root mechanisms that define PACF. It is deliberately separate from PStudio and from the security-governance documents in `security/`.
 
 ## Core decision and resilience cycle
