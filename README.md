@@ -2,16 +2,21 @@
 
 PACF is an **adaptive computation architecture**. Its primary purpose is to reduce unnecessary computation and data movement, distribute necessary work across eligible heterogeneous resources, choose contract-valid precision and timing, and improve execution plans safely.
 
-**Core principle:** computation is the primary objective. Security is an indispensable supporting foundation that protects PACF's inputs, authority, execution paths, host interfaces, results, and recovery.
+**Core principle:** computation is the primary objective. Security is an indispensable supporting foundation. Adaptive Intelligence improves planning and recovery, but never overrides correctness or trust boundaries.
 
-## Repository structure
+## Three Core Architecture
 
-- [core/](core/README.md) — Compute Core architecture and executable Python implementation.
-- [security/](security/README.md) — supporting Security Core architecture, boundary primitives, assurance, and the optional PACF Guard reference package.
+- [core/](core/README.md) — **Compute Core**, the primary computation engine: necessity analysis, causal impact, placement, precision, and execution.
+- [security/](security/README.md) — **Security Core**, the cross-cutting trust foundation: host-backed authority, boundary validation, integrity, audit, and recovery authorization.
+- [adaptive/](adaptive/README.md) — **Adaptive Intelligence Core (AIC)**, constrained learning and recovery planning: reinforcement-learning integration, bounded experience replay, anomaly-informed adaptation, and self-repair proposals.
 - [runtime/native/](runtime/native/README.md) — native runtime requirements; no native C/C++ runtime is claimed until it exists.
 - [docs/ROADMAP.md](docs/ROADMAP.md) — implementation phases and evidence-based exit criteria.
 - [adr/](adr/) — accepted architecture decisions.
 
-A specification is not an implementation. The Compute Core's first Python baseline is a single-process reference implementation; physical multi-device execution, native host adapters, a full distributed runtime, and production security integration remain separate work.
+## Core relationship
+
+Compute Core remains the primary purpose. AIC proposes improvements to computational plans and recovery actions. Security Core independently validates trust, authority, and publication boundaries; the host OS/runtime retains final authority over process identity, memory isolation, permissions, and device access.
+
+A specification is not an implementation. The current Compute and Security packages are reference foundations. AIC currently provides a constrained policy/replay interface and a recovery proposal state machine; it does **not** include a trained deep-RL model or a production self-repair executor. Physical multi-device execution, native host adapters, a full distributed runtime, and production security/recovery integration remain separate work.
 
 PACF is independent of PStudio. The projects have separate repositories, code, roadmaps, and implementation status.
