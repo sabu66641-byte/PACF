@@ -7,23 +7,24 @@
 - Task inputs, outputs, and authoritative application state.
 - Data ownership, access permissions, and dependency/version metadata.
 - Execution plans, policy configuration, and module provenance.
-- Cached results, checkpoints, and recovery artifacts.
+- Cached results, checkpoints, replicas, and recovery artifacts.
 - Signing/trust metadata and release integrity.
-- User privacy, telemetry, and diagnostic records.
+- User privacy, telemetry, diagnostic records, and training datasets.
 - Host stability, resource availability, and PACF's own integrity.
 
 ## Trust assumptions
 
-The host OS/runtime remains the authority for process isolation, memory protection, user permissions, driver access, and device access. PACF cannot assume that a task, cache record, optional module, remote node, or telemetry event is trustworthy merely because it arrived through a PACF interface.
+The host OS/runtime remains the authority for process isolation, memory protection, user permissions, driver access, and device access. PACF cannot assume that a task, cache record, optional module, remote node, replica, telemetry event, or learned model is trustworthy merely because it arrived through a PACF interface.
 
 ## Threat actors and failure sources
 
 - Malicious or compromised task producer.
 - Malformed or stale task/dependency metadata.
 - Compromised optional module or host adapter.
-- Corrupted cache, checkpoint, or persisted execution plan.
+- Corrupted cache, replica, checkpoint, or persisted execution plan.
 - Compromised build/release dependency or signing credential.
-- Faulty or compromised remote execution node.
+- Faulty, partitioned, or compromised remote execution node.
+- Poisoned telemetry or training data and manipulated reward signals.
 - Resource-exhaustion inputs and accidental software defects.
 - Unauthorized access to logs, traces, or private data.
 
@@ -34,27 +35,33 @@ The host OS/runtime remains the authority for process isolation, memory protecti
 | Stale or forged dependency state causes an invalid cache reuse | Verify versions/provenance; invalidate conservatively; baseline recompute |
 | Task metadata attempts to grant itself capabilities | Ignore self-asserted authority; enforce host-issued scoped capabilities |
 | Candidate plan weakens correctness or access policy | Independent policy gate rejects it; validator is not self-modifiable |
-| Corrupted checkpoint is restored | Verify signature/hash, schema, version, and state invariants before restore |
+| Corrupted checkpoint or replica is restored | Verify integrity, epoch, schema, version, freshness, and invariants before restore |
 | Malicious module consumes unbounded resources | Host-enforced quotas, timeouts, cancellation, and isolation |
 | Coordinator split-brain publishes conflicting results | Epoch/lease fencing; one authoritative publisher; halt on ambiguity |
 | Telemetry leaks inputs or credentials | Data minimization, redaction, access control, bounded retention |
 | Recovery uses an attacker-supplied binary | Restore only a verified artifact from an independently trusted release source |
+| Correlated failures destroy all replicas | Declare the failure-domain limit; do not claim recovery from nonexistent copies |
+| Poisoned telemetry biases anomaly baselines or RL | Exclude incident/untrusted data, preserve a deterministic baseline, require offline evaluation |
+| RL reward hacking favors throughput while violating task contracts | Enforce hard constraints outside reward; reject action before execution |
+| Stale or compromised RL model proposes an unsafe action | Verify model provenance and pass every action through the independent shield |
 
 ## Required controls
 
 - Least privilege and deny-by-default capability checks.
 - Strict schema validation and resource bounds at every input boundary.
-- Authenticated provenance for modules, plans, checkpoints, and releases.
+- Authenticated provenance for modules, plans, checkpoints, replicas, models, and releases.
 - Version-aware cache invalidation and conservative fallback.
 - Independent validation for self-evolution and self-healing.
 - Bounded resource use and explicit cancellation.
+- Statistical detector calibration and poisoning-resistant baseline updates.
+- Replayable training/evaluation splits and model versioning.
 - Audit records that exclude secret values.
 - Tested rollback and incident-response procedures.
 
 ## Residual risks
 
-A compromised host OS, stolen trusted signing key, flawed cryptographic implementation, supply-chain compromise, or malicious trusted release can defeat application-level assumptions. PACF must state these limits rather than claim complete security.
+A compromised host OS, stolen trusted signing key, flawed cryptographic implementation, correlated infrastructure outage, supply-chain compromise, or malicious trusted release can defeat application-level assumptions. PACF must state these limits rather than claim complete security.
 
 ## Review triggers
 
-Update this model when new adapters, remote execution, persistence, plugin loading, self-healing, self-evolution, or privilege-bearing features are introduced.
+Update this model when new adapters, remote execution, persistence, replication, machine learning, plugin loading, self-healing, self-evolution, or privilege-bearing features are introduced.
