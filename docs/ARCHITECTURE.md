@@ -13,6 +13,7 @@ Applications
                   v
 PACF Universal Execution Layer
   Necessity | Causality | Precision | Time | Topology
+  Resilience | Health Intelligence | Constrained Learning
                   |
                   v
 Host OS / Runtime APIs
@@ -34,32 +35,78 @@ This is a logical model, not a claim that every platform exposes identical capab
 - **Precision Intelligence:** enforces task-specific accuracy and error budgets.
 - **Temporal Intelligence:** evaluates deadlines, freshness, and result usefulness.
 - **Topology Intelligence:** selects placement while accounting for compute, transfer, and synchronization cost.
-- **Self-Evolving controller:** proposes candidate plans and accepts only validated improvements.
+- **Health Intelligence:** runs deterministic invariant checks and bounded statistical anomaly detection.
+- **Resilience Coordinator:** selects task-approved redundancy, fencing, and failover procedures.
+- **Constrained Learning Controller:** proposes only pre-approved reversible execution-plan choices; a deterministic shield decides whether a proposal is allowed.
+- **Self-Evolving controller:** evaluates candidates and accepts only validated improvements.
 
 ### Execution plane
 
 - **Stationary Data Architecture:** keeps data resident and executes near it when beneficial.
 - **Resident Compute Cells:** bounded execution units associated with data ownership or locality.
+- **Redundancy fabric:** manages versioned replicas, checkpoints, standby workers, and coordinator epochs according to task-level RPO/RTO.
 - **Essence Gate:** exposes only the information and resolution required by the task contract.
 - **Dynamic Hierarchy:** allows aggregation and coordination roles to change instead of fixing one permanent central device.
 - **CRP / TCF:** manages provisional, verified, refined, and time-valid results.
 
-The control plane must remain lightweight. Expensive analysis should be bounded, cached where valid, or performed asynchronously when that does not violate deadlines.
+The control plane must remain lightweight. Expensive analysis, training, and advanced detection should be optional or offline. The runtime should use compact telemetry summaries and bounded inference only when enabled.
 
 ## 3. Core execution lifecycle
 
-1. Receive a task with declared inputs, dependencies, output contract, deadline, and permitted precision.
-2. Validate the contract and establish input/dependency versions.
+1. Receive a task with declared inputs, dependencies, output contract, deadline, permitted precision, and recovery requirements.
+2. Validate the contract, capabilities, and input/dependency versions.
 3. Ask CNF whether a valid prior result can be reused or whether a safe subset is sufficient.
 4. Use causal impact analysis to identify affected outputs.
-5. Select data placement and execution location using total cost, including movement and synchronization.
+5. Select data placement, redundancy profile, and execution location using total compute, transfer, synchronization, storage, and recovery cost.
 6. Execute at the precision allowed by the task contract.
 7. If provisional output is permitted, optionally verify/refine it asynchronously.
-8. Check result freshness and validity before publication.
-9. Record telemetry and update bounded policy models.
-10. Keep a known-safe fallback and rollback path.
+8. Run health/integrity checks and validate result freshness before publication.
+9. Record minimized, versioned telemetry; an optional learner may propose an approved plan for a future task epoch.
+10. Keep a known-safe deterministic fallback and rollback path.
 
-## 4. Subsystem responsibilities
+## 4. Resilience and adaptation loop
+
+```text
+Telemetry / invariants
+        |
+        v
+Anomaly assessment
+        |
+        +--> observe / alert
+        |
+        +--> deterministic fence on hard invariant failure
+                    |
+                    v
+             Recovery controller
+                    |
+                    v
+          verified replica/checkpoint
+                    |
+                    v
+           staged self-healing
+
+Healthy workload telemetry
+        |
+        v
+Offline replay / constrained RL
+        |
+        v
+Pre-approved action proposal
+        |
+        v
+Independent deterministic safety shield
+        |
+        +--> reject -> baseline
+        |
+        +--> accept -> bounded reversible action
+                            |
+                            v
+                   monitor / rollback
+```
+
+Anomaly scores cannot by themselves authorize destructive or privileged action. RL cannot control the safety shield, trust roots, access policies, task correctness classes, or CNF proof requirements. The redundancy manager cannot make a stale replica authoritative.
+
+## 5. Subsystem responsibilities
 
 ### CNF — Computational Necessity Field
 
@@ -74,6 +121,18 @@ Represents causal dependencies and change impact. **Impact Radius** identifies p
 ### Stationary Data Architecture
 
 Prefers locality when it reduces total cost. **Resident Compute Cells**, **Predictive Placement**, **Boundary Fusion**, and a **Movement Budget** are candidate mechanisms. Replication or movement remains valid when it is cheaper or necessary for consistency.
+
+### Redundancy and fault tolerance
+
+Replicates only the state or work justified by a task's availability contract. Distinguish authoritative state from replicas, use epochs/leases to fence stale coordinators, and prevent duplicate side effects unless idempotency or transactional deduplication is guaranteed. Measure achieved RPO/RTO and replication overhead; do not claim protection from host-wide failure when all replicas share one host.
+
+### Anomaly detection
+
+Use deterministic invariant checks as the first layer, followed by compact statistical detectors such as EWMA, CUSUM, and rolling median/MAD. Advanced multivariate models are optional modules. Detection signals trigger predefined responses, not arbitrary code execution or privilege changes.
+
+### Constrained reinforcement learning
+
+Use offline replay first and a bounded discrete action space. A learner may propose choices such as eligible placement, allowed scheduling priority, bounded concurrency, prefetch policy, or a task-approved redundancy tier. An independent deterministic shield enforces all correctness, capability, privacy, temporal, and resource constraints. Uncertain states fall back to the baseline policy.
 
 ### Essence Gate / Multi-Resolution Essence
 
@@ -105,9 +164,9 @@ Reconfigures coordination and aggregation roles based on workload and measured c
 
 ### Self-Evolving Architecture
 
-Generates candidate execution plans, replays representative workloads, compares correctness and cost, and adopts only validated plans. No unrestricted runtime self-modifying code is assumed.
+Generates candidate execution plans, replays representative workloads, compares correctness and cost, and adopts only validated plans. A constrained learner may supply candidates, but the independent policy shield and validation gate remain authoritative. No unrestricted runtime self-modifying code is assumed.
 
-## 5. Lightweight architecture
+## 6. Lightweight architecture
 
 PACF's own cost is part of the optimization objective.
 
@@ -116,11 +175,12 @@ PACF's own cost is part of the optimization objective.
 - Compact, short-lived execution metadata.
 - Materialize only the graph region needed for current work.
 - Bound telemetry and policy-learning costs.
+- Keep RL training outside the minimal runtime; load only compact inference components when enabled.
 - Minimize idle work and release transient allocations promptly.
 
-Measure package size, loaded code, initialization peak, steady-state RAM/VRAM, active CPU/GPU overhead, and idle footprint separately. No size or memory target is considered achieved without measurement.
+Measure package size, loaded code, initialization peak, steady-state RAM/VRAM, active CPU/GPU overhead, replication/storage amplification, model inference cost, and idle footprint separately. No size or performance target is considered achieved without measurement.
 
-## 6. Failure and fallback
+## 7. Failure and fallback
 
 Every optimization must define:
 - preconditions,
@@ -131,4 +191,4 @@ Every optimization must define:
 - safe fallback,
 - telemetry needed to diagnose regressions.
 
-If validation is inconclusive, use the safe baseline path.
+If validation is inconclusive, use the safe baseline path. If replication cannot satisfy the task contract, report degraded availability rather than silently weakening durability.
