@@ -8,7 +8,7 @@
 
 **Stage:** Initial architecture and specification phase.
 
-The repository contains architecture, task contracts, core technology specifications, and security requirements. It does not yet contain a production runtime, implemented self-healing system, redundancy manager, anomaly detector, reinforcement-learning controller, or validated performance/security claims.
+The repository contains architecture, task contracts, core technology specifications, security requirements, and an experimental Python defensive reference package (`runtime/python/pacf-guard`). The package contains tested reference components, but it is not a production runtime or independently audited security platform. Automated self-healing, distributed redundancy, production anomaly response, and production RL deployment are not implemented.
 
 All capabilities described as goals or proposals are research targets, not implemented features.
 
@@ -57,6 +57,7 @@ PACF is not initially intended to replace an operating system. The practical dir
 | Redundancy Fabric | Manage versioned replicas, checkpoints, standby workers, and failover contracts |
 | Anomaly Detection | Detect invariant violations, health regressions, and workload drift |
 | Constrained RL Controller | Optimize pre-approved reversible execution choices |
+| PACF Guard | Experimental defensive reference modules and research simulators |
 | Safe Self-Evolving Architecture | Generate, validate, and safely adopt bounded execution-plan improvements |
 | Self-Healing Runtime | Detect faults and restore verified known-good state under strict authority limits |
 
@@ -88,7 +89,8 @@ These names describe the current conceptual architecture. Their interfaces and b
 │   └── SELF_EVOLUTION.md
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── ROADMAP.md
+│   ├── ROADMAP.md
+│   └── ADVANCED_TECHNOLOGIES.md
 ├── security/
 │   ├── README.md
 │   ├── CLASSIFICATION.md
@@ -97,6 +99,11 @@ These names describe the current conceptual architecture. Their interfaces and b
 │   ├── SELF_HEALING.md
 │   ├── INTEGRITY_RECOVERY.md
 │   └── SECRET_HANDLING.md
+├── runtime/
+│   └── python/pacf-guard/
+│       ├── src/pacf_guard/
+│       ├── tests/
+│       └── examples/
 └── spec/
     ├── TASK_MODEL.md
     ├── CORRECTNESS_AND_SAFETY.md
@@ -107,7 +114,7 @@ These names describe the current conceptual architecture. Their interfaces and b
 
 The PACF GitHub repository is public. Only public-safe architecture and security requirements belong here. Never commit credentials, private keys, recovery codes, private user data, or genuinely restricted design material. The `security/CLASSIFICATION.md` document defines the handling levels; `.gitignore` is only an accident-prevention aid, not a security boundary.
 
-Security controls, signed artifact verification, secret storage, redundancy, anomaly detection, reinforcement learning, and self-healing are not implemented or independently audited merely because their specifications exist.
+The Python reference package contains limited prototype implementations of local defense policy, statistical detectors, event lineage, technical-principal evidence summaries, bounded decoy leases, a Tor proxy policy adapter, Double DQN, numeric-telemetry GAN, and a classical quantum state-vector simulator. These components are not independently audited. They do not provide production-grade security, anonymous-routing guarantees, distributed redundancy, automated self-healing, or real quantum hardware.
 
 ## Development status and evidence
 
@@ -143,7 +150,7 @@ Numerical limits are not declared as achieved until a prototype is measured. Opt
 4. Prototype invariant checks and compact anomaly statistics, then redundancy with simulated logical failure domains.
 5. Evaluate constrained learning only after safe action templates, offline replay, an independent safety shield, and baseline comparison exist.
 
-See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Core Technology](core/README.md), [Security Architecture](security/README.md), [Task Model](spec/TASK_MODEL.md), and [Correctness & Safety](spec/CORRECTNESS_AND_SAFETY.md).
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Core Technology](core/README.md), [Security Architecture](security/README.md), [Advanced Technologies](docs/ADVANCED_TECHNOLOGIES.md), [PACF Guard package](runtime/python/pacf-guard/README.md), [Task Model](spec/TASK_MODEL.md), and [Correctness & Safety](spec/CORRECTNESS_AND_SAFETY.md).
 
 ## Scope boundary: PACF vs PStudio
 

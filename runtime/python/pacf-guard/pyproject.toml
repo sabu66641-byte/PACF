@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pacf-guard"
+version = "0.1.0"
+description = "Bounded defensive resilience and research components for PACF"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "PACF contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+privacy = ["requests[socks]>=2.31,<3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -119,6 +119,23 @@
 
 **Exit criteria:** the learner demonstrates repeatable benefit on held-out workloads, never violates hard invariants, and falls back safely under uncertainty or model failure. It cannot control security policy, trust roots, or recovery authority.
 
+## Phase 12 — Advanced defensive reference runtime and integration
+
+- [x] Create a separate, optional Python reference package for bounded local defense policy and active-defense dispatch.
+- [x] Add EWMA, CUSUM, and rolling median/MAD detector prototypes with cardinality limits.
+- [x] Add causal event traceback, bounded hash-chain ledger, and technical-principal evidence summaries.
+- [x] Add bounded local decoy leases and an allow-listed adapter for an existing local Tor SOCKS5 proxy.
+- [x] Add a pure-Python Double-DQN prototype behind an independent deterministic action shield.
+- [x] Add a numeric-telemetry-only GAN prototype and a capped classical quantum state-vector simulator.
+- [x] Add 39 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
+- [ ] Run the CI matrix on GitHub and review all resulting artifacts.
+- [ ] Add host-backed identity, durable audit storage, signed model/artifact provenance, and deployment-level fault-injection tests before production use.
+- [ ] Benchmark package size, import cost, peak/steady-state memory, CPU use, idle footprint, false positives, and learning quality against deterministic baselines.
+
+**Exit criteria:** CI passes on all supported Python versions; the package remains optional and bounded; security review confirms all host permission checks remain authoritative; held-out evaluation validates any ML benefit; production claims are deferred until independent review and deployment testing.
+
+**Current status:** reference implementation and local tests exist. The CI workflow is committed but has not yet been confirmed by a completed GitHub Actions run. This phase is not production-complete.
+
 ## Cross-phase requirements
 
 - PACF overhead and idle footprint are first-class metrics.

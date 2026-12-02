@@ -35,19 +35,24 @@ These invariants apply to all core systems, host adapters, optional modules, red
 21. Out-of-distribution state, failed model verification, or inference timeout selects the deterministic baseline.
 22. Model weights, training data provenance, action schema, and policy versions are auditable and rollback-capable.
 
+23. Active defense is limited to authorized local deny, rate-limit, monitoring, local fencing, and operator-review actions; no retaliation or unauthorized remote action is allowed.
+24. Anomaly scores and attribution summaries are evidence only; they cannot establish a person's identity, intent, or culpability.
+25. GAN-generated telemetry is synthetic test material and cannot silently become a trusted operational baseline.
+26. A classical quantum simulator cannot be used to claim physical entanglement, quantum advantage, or quantum-resistant security.
+
 ## Resource safety
 
-23. Every background operation has bounded CPU, memory, time, queue, and retry budgets.
-24. PACF's own overhead and idle footprint are measured as part of total cost.
-25. Failure to enforce a resource bound cancels or contains the optimization.
-26. Recovery, replication, monitoring, and learning cannot run as unbounded always-on work.
-27. Redundancy level must satisfy the task's declared RPO/RTO and resource budget; it cannot be silently downgraded.
+27. Every background operation has bounded CPU, memory, time, queue, and retry budgets.
+28. PACF's own overhead and idle footprint are measured as part of total cost.
+29. Failure to enforce a resource bound cancels or contains the optimization.
+30. Recovery, replication, monitoring, and learning cannot run as unbounded always-on work.
+31. Redundancy level must satisfy the task's declared RPO/RTO and resource budget; it cannot be silently downgraded.
 
 ## Privacy and auditability
 
-28. Secrets and private user data are excluded from normal telemetry, logs, and training sets.
-29. Security events record enough metadata for review without recording secret values.
-30. Diagnostic retention and access are bounded and documented.
+32. Secrets and private user data are excluded from normal telemetry, logs, and training sets.
+33. Security events record enough metadata for review without recording secret values.
+34. Diagnostic retention and access are bounded and documented.
 
 ## Enforcement model
 
