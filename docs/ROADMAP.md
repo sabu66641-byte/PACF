@@ -127,7 +127,7 @@
 - [x] Add bounded local decoy leases and an allow-listed adapter for an existing local Tor SOCKS5 proxy.
 - [x] Add a pure-Python Double-DQN prototype behind an independent deterministic action shield.
 - [x] Add a numeric-telemetry-only GAN prototype and a capped classical quantum state-vector simulator.
-- [x] Add 33 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
+- [x] Add 38 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
 - [ ] Run the CI matrix on GitHub and review all resulting artifacts.
 - [ ] Add host-backed identity, durable audit storage, signed model/artifact provenance, and deployment-level fault-injection tests before production use.
 - [ ] Benchmark package size, import cost, peak/steady-state memory, CPU use, idle footprint, false positives, and learning quality against deterministic baselines.
