@@ -6,11 +6,11 @@
 
 ## Project status
 
-**Stage:** Initial repository scaffold / concept-to-specification phase.
+**Stage:** Initial architecture and specification phase.
 
-The repository currently establishes the project's identity, design principles, architecture notes, roadmap, and initial execution contracts. It does not yet contain a production runtime or validated performance claims.
+The repository contains architecture, task contracts, core technology specifications, and security requirements. It does not yet contain a production runtime, implemented self-healing system, or validated performance/security claims.
 
-All capabilities described as goals or proposals below are research targets, not implemented features.
+All capabilities described as goals or proposals are research targets, not implemented features.
 
 ## Vision
 
@@ -37,6 +37,7 @@ PACF is not initially intended to replace an operating system. The practical dir
 7. **Safe evolution:** test candidate execution plans and retain rollback paths; do not permit uncontrolled self-modifying behavior.
 8. **Lightweight core:** keep the always-present core small, load optional capabilities on demand, and measure PACF's own overhead.
 9. **Platform independence:** keep the conceptual task model independent of a specific OS, GPU vendor, or application.
+10. **Verified recovery:** recover only from independently verified known-good artifacts; never grant self-repair unrestricted authority.
 
 ## Conceptual subsystems
 
@@ -50,7 +51,8 @@ PACF is not initially intended to replace an operating system. The practical dir
 | TCF — Temporal Computation Fabric | Track result freshness, deadlines, and temporal validity |
 | Precision Debt Management | Track approximation error and trigger refinement or exact recomputation |
 | Dynamic Hierarchy / Floating Core | Adapt execution topology without assuming a permanent central processor |
-| Self-Evolving Architecture | Generate, validate, and safely adopt improved execution plans |
+| Safe Self-Evolving Architecture | Generate, validate, and safely adopt bounded execution-plan improvements |
+| Self-Healing Runtime | Detect faults and restore verified known-good state under strict authority limits |
 
 These names describe the current conceptual architecture. Their interfaces and boundaries may change as the design is tested.
 
@@ -62,15 +64,40 @@ These names describe the current conceptual architecture. Their interfaces and b
 ├── CONTRIBUTING.md
 ├── SECURITY.md
 ├── .gitignore
+├── adr/
+│   └── 0001-platform-neutral-foundation.md
+├── core/
+│   ├── README.md
+│   ├── CNF.md
+│   ├── CAUSAL_DATA_FABRIC.md
+│   ├── STATIONARY_DATA_ARCHITECTURE.md
+│   ├── ESSENCE_PRECISION.md
+│   ├── CRP_TCF.md
+│   ├── PRECISION_DEBT.md
+│   ├── DYNAMIC_HIERARCHY.md
+│   └── SELF_EVOLUTION.md
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   └── ROADMAP.md
-├── spec/
-│   ├── TASK_MODEL.md
-│   └── CORRECTNESS_AND_SAFETY.md
-└── adr/
-    └── 0001-platform-neutral-foundation.md
+├── security/
+│   ├── README.md
+│   ├── CLASSIFICATION.md
+│   ├── THREAT_MODEL.md
+│   ├── TRUST_BOUNDARIES.md
+│   ├── SELF_HEALING.md
+│   ├── INTEGRITY_RECOVERY.md
+│   └── SECRET_HANDLING.md
+└── spec/
+    ├── TASK_MODEL.md
+    ├── CORRECTNESS_AND_SAFETY.md
+    └── CORE_INVARIANTS.md
 ```
+
+## Security and confidentiality boundary
+
+The PACF GitHub repository is public. Only public-safe architecture and security requirements belong here. Never commit credentials, private keys, recovery codes, private user data, or genuinely restricted design material. The `security/CLASSIFICATION.md` document defines the handling levels; `.gitignore` is only an accident-prevention aid, not a security boundary.
+
+Security controls, signed artifact verification, secret storage, and self-healing are not implemented or independently audited merely because their specifications exist.
 
 ## Development status and evidence
 
@@ -81,7 +108,7 @@ PACF distinguishes four states:
 - **Prototyped:** an implementation exists but is not yet fully validated.
 - **Validated:** repeatable tests demonstrate the stated behavior against a baseline.
 
-A roadmap checkbox or design document is not proof of implementation. Performance claims must include workload, hardware/software environment, baseline, correctness checks, and measured PACF overhead.
+A roadmap checkbox or design document is not proof of implementation. Performance claims must include workload, hardware/software environment, baseline, correctness checks, and measured PACF overhead. Security claims require threat-driven tests and independent review.
 
 ## Lightweight-core requirement
 
@@ -98,13 +125,13 @@ Numerical limits are not declared as achieved until a prototype is measured. Opt
 
 ## Current next steps
 
-1. Define a platform-neutral task and result contract.
-2. Define validity, dependency-version, precision, and deadline semantics.
-3. Build a small single-machine prototype before attempting heterogeneous hardware.
-4. Measure correctness, runtime overhead, memory footprint, and idle behavior against a no-PACF baseline.
-5. Expand only after the previous stage is reproducible.
+1. Continue Phase 0: define platform-neutral task and result contracts.
+2. Define validity, dependency-version, precision, deadline, and capability semantics.
+3. Design a small baseline executor and threat-driven test harness.
+4. Prototype one bounded feature at a time, with safe fallback and measured overhead.
+5. Implement integrity verification and recovery only after trust boundaries and release provenance are testable.
 
-See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Task Model](spec/TASK_MODEL.md), and [Correctness & Safety](spec/CORRECTNESS_AND_SAFETY.md).
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Core Technology](core/README.md), [Security Architecture](security/README.md), [Task Model](spec/TASK_MODEL.md), and [Correctness & Safety](spec/CORRECTNESS_AND_SAFETY.md).
 
 ## Scope boundary: PACF vs PStudio
 
