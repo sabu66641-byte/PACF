@@ -31,3 +31,21 @@ __pycache__/
 !.env.example
 *.pem
 *.key
+
+# Private local-only working areas: never commit their contents
+/private/
+/restricted/
+/vault/
+/local-secrets/
+/recovery-material/
+
+# Additional credential / encrypted-secret file formats
+*.age
+*.enc
+*.seed
+*.mnemonic
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
