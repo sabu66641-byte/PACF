@@ -29,6 +29,11 @@ class DQNTests(unittest.TestCase):
         self.assertFalse(stored)
         self.assertEqual(len(agent.replay), 0)
 
+    def test_dqn_bounds_infinite_state_iterables(self):
+        agent = DoubleDQNAgent(state_size=3, seed=4)
+        with self.assertRaises(ValueError):
+            agent.choose_action((0.0 for _ in iter(int, 1)), shield_context=ShieldContext())
+
     def test_dqn_training_runs_with_finite_loss(self):
         agent = DoubleDQNAgent(state_size=3, seed=3, epsilon=0.1)
         for index in range(64):
@@ -58,6 +63,12 @@ class GANTests(unittest.TestCase):
         self.assertEqual(len(output), 5)
         self.assertTrue(all(len(row) == 6 for row in output))
         self.assertTrue(all(-1.0 <= x <= 1.0 for row in output for x in row))
+
+    def test_gan_bounds_training_dataset_size(self):
+        gan = TelemetryGAN(feature_count=2)
+        samples = ((0.0, 0.0) for _ in range(4097))
+        with self.assertRaises(ValueError):
+            gan.fit(samples, epochs=1, steps_per_epoch=1)
 
     def test_gan_rejects_unbounded_or_bad_dimensions(self):
         gan = TelemetryGAN(feature_count=3)
