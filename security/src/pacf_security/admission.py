@@ -4,6 +4,9 @@ from dataclasses import dataclass
 import math
 from typing import Protocol
 
+from pacf_protocol import RiskAssessment
+from .risk import RiskScorer, RiskSignalGate, RiskReviewRequired, RiskDisposition, StaticSafeRiskScorer
+
 @dataclass(frozen=True, slots=True)
 class RequestEnvelope:
     request_id: str
@@ -72,9 +75,15 @@ class AdmittedRequest:
     session_id: str
     authorized_operation: str
     authorized_resource: str
+    risk_assessment: RiskAssessment | None = None
 
 class AdmissionController:
-    """Validate syntax and check host-issued, exact-scope capability grants."""
+    """Validate host authority first, then apply an advisory AIC risk gate."""
+    def __init__(self, *, risk_scorer: RiskScorer | None = None,
+                 risk_gate: RiskSignalGate | None = None) -> None:
+        self.risk_scorer = risk_scorer or StaticSafeRiskScorer()
+        self.risk_gate = risk_gate or RiskSignalGate()
+
     def admit(self,envelope:RequestEnvelope,identity_provider:HostIdentityProvider,*,now:float)->AdmittedRequest:
         if not isinstance(envelope,RequestEnvelope):
             raise TypeError("envelope must be a validated RequestEnvelope")
@@ -101,5 +110,13 @@ class AdmissionController:
         )
         if not permitted:
             raise PermissionError("host-issued capability does not cover this operation and resource")
+
+        # AIC cannot grant or expand permission: it is consulted only after hard auth passes.
+        try:
+            assessment = self.risk_scorer.assess(envelope, now=now)
+        except Exception as exc:
+            raise RiskReviewRequired("risk service unavailable; request held for review") from exc
+        if self.risk_gate.evaluate(assessment, now=now) is RiskDisposition.REVIEW:
+            raise RiskReviewRequired("AIC risk signal requires review; no execution is authorized")
         return AdmittedRequest(envelope,context.principal_id,context.session_id,
-                               envelope.operation_id,envelope.target_resource_ref)
+                               envelope.operation_id,envelope.target_resource_ref,assessment)

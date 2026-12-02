@@ -8,6 +8,17 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - **Security Core (supporting trust foundation):** Phases 12–13 and controls across every phase own host-backed authority, integrity, provenance, assurance, and authorization of sensitive side effects.
 - **Adaptive Intelligence Core (AIC):** Phases 9–11 own health-informed adaptation, recovery coordination, and constrained reinforcement-learning integration. AIC proposes; it does not independently authorize or execute privileged actions.
 
+## Cross-Core parallel foundation — Protocol, telemetry, and risk hook
+
+- [x] Add a shared, versioned protocol package for commands, opaque host-issued permission references, authorization/result states, and risk assessments.
+- [x] Add bounded structured telemetry events and a process-local reference sink.
+- [x] Emit baseline execution telemetry from Compute Core and expose a bounded AIC feature adapter.
+- [x] Add an optional Security Core risk-scorer plugin interface and a deterministic low-risk placeholder.
+- [ ] Add trusted token signature verification, schema compatibility negotiation, durable telemetry export, and measured hardware counters.
+- [ ] Add calibrated AIC anomaly models and operational review workflows.
+
+**Current status:** initial in-process schemas and adapters exist. Token references are not credentials; the current protocol does not authenticate or verify signatures. Telemetry is process-local and baseline measurements do not yet include actual transfer, memory, or energy counters. Risk scoring is advisory and high/expired/uncertain scores trigger review hold.
+
 ## Phase 0 — Compute foundation and baseline
 
 - [x] Define a versioned, platform-neutral Computation Contract and its fingerprint.

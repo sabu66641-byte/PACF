@@ -1,7 +1,9 @@
 import unittest
+from pacf_protocol import TelemetryEvent
 from pacf_adaptive import (
     ActionKind, ConstrainedPlanner, PlannerAction, PlannerObservation, ReplayBuffer,
-    ReplayTransition, RecoveryAction, RecoveryCoordinator, RecoveryEvidence, RecoveryStage,
+    ReplayTransition, TelemetryFeatureAdapter, RecoveryAction, RecoveryCoordinator,
+    RecoveryEvidence, RecoveryStage,
 )
 
 
@@ -112,6 +114,26 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(result.next_stage, RecoveryStage.MANUAL_HOLD)
         with self.assertRaises(RuntimeError):
             coordinator.advance(RecoveryEvidence())
+
+
+class TelemetryAdapterTests(unittest.TestCase):
+    def test_cc_telemetry_maps_to_bounded_aic_features(self):
+        event = TelemetryEvent("event-1", "request-1", "a" * 64, 10.0, "gpu", "completed",
+                               12.0, 10.0, 2048, 1.0, 4096, None)
+        observation = TelemetryFeatureAdapter().from_event(
+            event, eligible_resources=("gpu:0",), can_defer=True,
+        )
+        self.assertEqual(observation.contract_fingerprint, "a" * 64)
+        self.assertEqual(observation.features[2], 2048.0)
+        self.assertEqual(observation.features[10], 0.0)
+        self.assertEqual(observation.eligible_resources, ("gpu:0",))
+
+    def test_unmeasured_telemetry_stays_unknown(self):
+        event = TelemetryEvent("event-2", "request-2", "b" * 64, 11.0, "cpu", "completed",
+                               4.0, None, None, None, None, None)
+        observation = TelemetryFeatureAdapter().from_event(event, eligible_resources=("cpu:0",))
+        self.assertEqual(observation.features[1:6], (0.0, 0.0, 0.0, 0.0, 0.0))
+        self.assertEqual(observation.features[6:11], (0.0, 0.0, 0.0, 0.0, 0.0))
 
 
 if __name__ == "__main__":

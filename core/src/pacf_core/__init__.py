@@ -14,16 +14,18 @@ from .locality import (
     DataResidency, MovementEstimate, NoTransferRouteError, ResidentComputeCell,
     TransferLink, UnknownDataResidencyError, estimate_data_movement,
 )
+from pacf_protocol import InMemoryTelemetrySink, TelemetryEvent, TelemetrySink
 
 __all__ = [
     "BaselineExecutor", "CancellationToken", "CNFDecision", "CNFOutcome",
     "CausalDataFabric", "ComputationContract", "ComputationEliminationProof",
     "ComputationalNecessityField", "ComputeResource", "CostEstimate", "CorrectnessClass",
     "DataResidency", "ExecutionCancelled", "ExecutionContext", "ExecutionDeadlineExceeded",
-    "ExecutionResult", "ImpactResult", "InputVersion", "MovementEstimate",
-    "NoFeasiblePlanError", "NoTransferRouteError", "PlacementPlan", "ProofChecker",
-    "RecomputeFrontier", "ResidentComputeCell", "ResourceBudget", "ResultRecord",
-    "TransferLink", "UnknownDataResidencyError", "estimate_data_movement", "select_resource",
+    "ExecutionResult", "ImpactResult", "InputVersion", "InMemoryTelemetrySink",
+    "MovementEstimate", "NoFeasiblePlanError", "NoTransferRouteError", "PlacementPlan",
+    "ProofChecker", "RecomputeFrontier", "ResidentComputeCell", "ResourceBudget",
+    "ResultRecord", "TelemetryEvent", "TelemetrySink", "TransferLink",
+    "UnknownDataResidencyError", "estimate_data_movement", "select_resource",
     "sha256_output_digest",
 ]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

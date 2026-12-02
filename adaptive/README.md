@@ -24,6 +24,10 @@ adaptive/
     └── test_adaptive.py
 ```
 
+## 3-Core共通基盤との接続
+
+AICは `pacf_protocol.TelemetryEvent` を `TelemetryFeatureAdapter` で固定長の数値特徴へ変換できます。入力ペイロードや個人情報は学習特徴に含めません。エネルギーなど未計測の値は「0を計測した」と誤認しないよう、別のknownフラグで表します。
+
 ## Planning / reinforcement-learning boundary
 
 `Policy` is an adapter contract for a future DQN, PPO, or other deep-RL implementation. `PlannerObservation` is bounded and contains only finite numeric features plus resource IDs already marked eligible by upstream cores. `PlannerAction` is a closed action schema: keep the deterministic baseline, select an already eligible resource, or defer only when the computation contract explicitly permits it.

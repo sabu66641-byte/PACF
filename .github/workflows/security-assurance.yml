@@ -51,6 +51,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      - name: Install shared protocol
+        run: python -m pip install --no-deps -e ../protocol
       - name: Install Security Core reference package
         run: python -m pip install --no-deps -e .
       - name: Compile source and tests
@@ -72,6 +74,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      - name: Install shared protocol
+        run: python -m pip install --no-deps -e ../protocol
       - name: Install pinned SAST tool
         run: python -m pip install bandit==1.9.4
       - name: Scan Security Core source

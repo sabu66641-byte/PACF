@@ -1,0 +1,37 @@
+# PACF Shared Protocol
+
+This package defines the versioned, platform-neutral data contracts shared by the Compute Core (CC), Security Core (SC), and Adaptive Intelligence Core (AIC).
+
+## Initial schema surface
+
+- `MessageEnvelope`: message identity, correlation, source Core, message type, schema version, timestamp, payload digest.
+- `CommandRequest`: operation, resource, Compute Contract fingerprint, input digest, and a scoped permission-token reference.
+- `PermissionTokenRef`: opaque reference to host-issued authority. It deliberately contains no bearer secret and does not itself prove authenticity.
+- `ExecutionResult`: stable status, contract identity, output digest, elapsed time, and reason code.
+- `TelemetryEvent`: bounded, payload-free execution metrics for later AIC feature extraction.
+- `RiskAssessment`: bounded score, confidence, freshness window, model identity, and evidence references.
+
+## Trust boundaries
+
+The protocol is a schema, not an authentication system. A permission-token reference is not a credential. SC/host adapters must independently verify token issuer, signature, audience, scope, expiry, revocation, and caller binding. CC must never infer authorization from fields supplied by an untrusted caller. AIC outputs and telemetry are untrusted inputs.
+
+The AIC risk score is advisory. It cannot grant authority or override deterministic SC checks. High-risk, stale, low-confidence, or unavailable assessments can cause a temporary review hold, not a privileged action.
+
+## Telemetry minimization
+
+Events contain aggregate measurements and identifiers needed for correlation. They do not contain source payloads, raw user content, credentials, or raw process identity. Unknown hardware metrics remain unknown rather than being fabricated. The initial sink is bounded and process-local; durable storage, retention, access control, and export are future host-adapter responsibilities.
+
+## Versioning
+
+The initial schema version is `1.0`. Unknown versions are rejected by the strict in-process envelope. Backward/forward compatibility negotiation, canonical wire serialization, generated JSON Schema/Protobuf definitions, and cross-language conformance suites remain future work.
+
+## Development
+
+Install the shared package before the individual Core packages:
+
+```bash
+python -m pip install --no-deps -e protocol
+python -m pip install --no-deps -e core
+python -m pip install --no-deps -e security
+python -m pip install --no-deps -e adaptive
+```

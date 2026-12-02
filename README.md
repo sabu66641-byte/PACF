@@ -6,6 +6,7 @@ PACF is an **adaptive computation architecture**. Its primary purpose is to redu
 
 ## Three Core Architecture
 
+- [protocol/](protocol/) — versioned inter-Core message and telemetry contracts shared by all three Cores.
 - [core/](core/README.md) — **Compute Core**, the primary computation engine: necessity analysis, causal impact, placement, precision, and execution.
 - [security/](security/README.md) — **Security Core**, the cross-cutting trust foundation: host-backed authority, boundary validation, integrity, audit, and recovery authorization.
 - [adaptive/](adaptive/README.md) — **Adaptive Intelligence Core (AIC)**, constrained learning and recovery planning: reinforcement-learning integration, bounded experience replay, anomaly-informed adaptation, and self-repair proposals.

@@ -37,6 +37,12 @@ PACF has three independent core responsibilities with an explicit priority hiera
 
 The diagram is a logical relationship, not a claim that every adapter or distributed execution path exists. Security Core remains an independent cross-cutting authority boundary; AIC cannot grant permissions, weaken correctness, issue trusted recovery credentials, or directly promote artifacts.
 
+## Shared inter-Core protocol
+
+`protocol/` は3つのCoreが共有するバージョン付きスキーマです。Command、host-issued permission-token reference、authorization/result status、risk assessment、telemetry eventを定義します。トークン参照にbearer secretを埋め込まず、権限の発行・署名検証はSecurity Coreとtrusted host adapterの責務です。
+
+CCは構造化TelemetryEventを発行し、AICはそのイベントから限定された数値特徴を作成します。SCはRiskScorer pluginからスコアを受け取れますが、AICのスコアは権限を付与せず、確定的な認可ルールを上書きしません。高リスク・期限切れ・信頼できない評価は実行許可ではなくreview holdへ送ります。
+
 ## Core contracts
 
 - **Compute Core:** owns computation contracts, CNF, causal dependency analysis, placement, precision, execution, and result correctness.

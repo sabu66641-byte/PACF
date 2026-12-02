@@ -1,15 +1,19 @@
-"""Deterministic baseline execution with cooperative cancellation and deadlines."""
+"""Deterministic baseline execution with cooperative cancellation and telemetry."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from threading import Event
-from time import monotonic
+from time import monotonic, time
 from typing import Callable, Generic, TypeVar
+from uuid import uuid4
 import math
+import re
 
+from pacf_protocol import TelemetryEvent, TelemetrySink
 from .contracts import ComputationContract, CorrectnessClass
 
 T = TypeVar("T")
+_CORRELATION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$")
 
 
 class ExecutionCancelled(RuntimeError):
@@ -47,7 +51,6 @@ class ExecutionContext:
             raise ValueError("deadline_at must be a finite monotonic timestamp or None")
 
     def checkpoint(self) -> None:
-        """Call at safe points inside long-running cooperative operations."""
         if self.cancellation_token.cancelled:
             raise ExecutionCancelled("computation was cancelled")
         if self.deadline_at is not None and monotonic() >= self.deadline_at:
@@ -71,35 +74,28 @@ class ExecutionResult(Generic[T]):
 
 
 class BaselineExecutor:
-    """Run exact reference work; cooperative operations may observe the context."""
+    """Run EXACT reference work and optionally emit privacy-minimized telemetry."""
+    def __init__(self, telemetry_sink: TelemetrySink | None = None) -> None:
+        if telemetry_sink is not None and not callable(getattr(telemetry_sink, "emit", None)):
+            raise TypeError("telemetry_sink must implement emit(event)")
+        self.telemetry_sink = telemetry_sink
 
-    def execute(
-        self,
-        contract: ComputationContract,
-        operation: Callable[[], T],
-        *,
-        context: ExecutionContext | None = None,
-    ) -> ExecutionResult[T]:
+    def execute(self, contract: ComputationContract, operation: Callable[[], T], *,
+                context: ExecutionContext | None = None,
+                correlation_id: str | None = None) -> ExecutionResult[T]:
         if not callable(operation):
             raise TypeError("operation must be callable")
-        return self._run(contract, lambda _context: operation(), context)
+        return self._run(contract, lambda _context: operation(), context, correlation_id)
 
-    def execute_cooperative(
-        self,
-        contract: ComputationContract,
-        operation: Callable[[ExecutionContext], T],
-        *,
-        context: ExecutionContext | None = None,
-    ) -> ExecutionResult[T]:
-        """Run an operation that calls context.checkpoint() at safe interruption points."""
-        return self._run(contract, operation, context)
+    def execute_cooperative(self, contract: ComputationContract,
+                            operation: Callable[[ExecutionContext], T], *,
+                            context: ExecutionContext | None = None,
+                            correlation_id: str | None = None) -> ExecutionResult[T]:
+        """Operation must call context.checkpoint() at safe interruption points."""
+        return self._run(contract, operation, context, correlation_id)
 
-    @staticmethod
-    def _run(
-        contract: ComputationContract,
-        operation: Callable[[ExecutionContext], T],
-        context: ExecutionContext | None,
-    ) -> ExecutionResult[T]:
+    def _run(self, contract: ComputationContract, operation: Callable[[ExecutionContext], T],
+             context: ExecutionContext | None, correlation_id: str | None) -> ExecutionResult[T]:
         if not isinstance(contract, ComputationContract):
             raise TypeError("contract must be a ComputationContract")
         if not callable(operation):
@@ -108,8 +104,12 @@ class BaselineExecutor:
             raise ValueError("the baseline executor accepts EXACT contracts only")
         if context is not None and not isinstance(context, ExecutionContext):
             raise TypeError("context must be an ExecutionContext")
+        correlation_id = uuid4().hex if correlation_id is None else correlation_id
+        if not isinstance(correlation_id, str) or not _CORRELATION.fullmatch(correlation_id):
+            raise ValueError("correlation_id must be a bounded protocol token")
 
         started = monotonic()
+        started_wall = time()
         budget_deadline = started + contract.resource_budget.max_compute_seconds
         if context is None:
             effective_context = ExecutionContext(deadline_at=budget_deadline)
@@ -119,14 +119,46 @@ class BaselineExecutor:
                 deadline = budget_deadline
             effective_context = ExecutionContext(context.cancellation_token, deadline)
 
-        effective_context.checkpoint()
-        output = operation(effective_context)
-        effective_context.checkpoint()
-        elapsed = monotonic() - started
-        return ExecutionResult(
-            contract.task_id,
-            contract.semantic_version,
-            contract.fingerprint,
-            output,
-            elapsed,
+        outcome = "completed"
+        try:
+            effective_context.checkpoint()
+            output = operation(effective_context)
+            effective_context.checkpoint()
+            return ExecutionResult(contract.task_id, contract.semantic_version,
+                                   contract.fingerprint, output, monotonic() - started)
+        except ExecutionCancelled:
+            outcome = "cancelled"
+            raise
+        except ExecutionDeadlineExceeded:
+            outcome = "deadline_exceeded"
+            raise
+        except Exception:
+            outcome = "failed"
+            raise
+        finally:
+            self._emit_telemetry(contract, correlation_id, started_wall,
+                                 (monotonic() - started) * 1000.0, outcome)
+
+    def _emit_telemetry(self, contract: ComputationContract, correlation_id: str,
+                        occurred_at: float, elapsed_ms: float, outcome: str) -> None:
+        if self.telemetry_sink is None:
+            return
+        event = TelemetryEvent(
+            event_id=uuid4().hex,
+            correlation_id=correlation_id,
+            contract_fingerprint=contract.fingerprint,
+            occurred_at=occurred_at,
+            resource_class="baseline_exact",
+            outcome=outcome,
+            elapsed_ms=max(0.0, elapsed_ms),
+            compute_ms=None,
+            transfer_bytes=None,
+            queue_wait_ms=None,
+            peak_memory_bytes=None,
+            energy_joules=None,
         )
+        # Observability failure must not change computation semantics or hide its error.
+        try:
+            self.telemetry_sink.emit(event)
+        except Exception:
+            pass

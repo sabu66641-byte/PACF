@@ -220,3 +220,25 @@ class LocalityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TelemetryIntegrationTests(unittest.TestCase):
+    def test_executor_emits_structured_event_without_changing_result(self):
+        from pacf_protocol import InMemoryTelemetrySink
+        sink = InMemoryTelemetrySink(capacity=4)
+        contract = ComputationContract.create(task_id="telemetry", semantic_version="1", inputs=[], output_schema="int")
+        result = BaselineExecutor(sink).execute(contract, lambda: 9, correlation_id="request-9")
+        self.assertEqual(result.output, 9)
+        events = sink.snapshot()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].correlation_id, "request-9")
+        self.assertEqual(events[0].contract_fingerprint, contract.fingerprint)
+        self.assertEqual(events[0].outcome, "completed")
+
+    def test_executor_emits_failure_event(self):
+        from pacf_protocol import InMemoryTelemetrySink
+        sink = InMemoryTelemetrySink()
+        contract = ComputationContract.create(task_id="telemetry-fail", semantic_version="1", inputs=[], output_schema="int")
+        with self.assertRaises(RuntimeError):
+            BaselineExecutor(sink).execute(contract, lambda: (_ for _ in ()).throw(RuntimeError("failure")))
+        self.assertEqual(sink.snapshot()[0].outcome, "failed")

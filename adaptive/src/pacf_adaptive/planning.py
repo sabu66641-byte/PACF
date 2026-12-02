@@ -7,6 +7,8 @@ import math
 import random
 from typing import Protocol
 
+from pacf_protocol import TelemetryEvent
+
 
 class ActionKind(StrEnum):
     KEEP_BASELINE = "keep_baseline"
@@ -16,7 +18,6 @@ class ActionKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class PlannerObservation:
-    """Bounded, privacy-minimized features and resources already deemed eligible."""
     contract_fingerprint: str
     features: tuple[float, ...]
     eligible_resources: tuple[str, ...]
@@ -39,6 +40,32 @@ class PlannerObservation:
             raise TypeError("can_defer must be bool")
 
 
+class TelemetryFeatureAdapter:
+    """Convert a validated CC event to bounded features without inventing missing metrics."""
+    def from_event(self, event: TelemetryEvent, *,
+                   eligible_resources: tuple[str, ...], can_defer: bool = False) -> PlannerObservation:
+        if not isinstance(event, TelemetryEvent):
+            raise TypeError("event must be a TelemetryEvent")
+        known = (
+            event.compute_ms is not None,
+            event.transfer_bytes is not None,
+            event.queue_wait_ms is not None,
+            event.peak_memory_bytes is not None,
+            event.energy_joules is not None,
+        )
+        features = (
+            event.elapsed_ms,
+            float(event.compute_ms or 0.0),
+            float(event.transfer_bytes or 0),
+            float(event.queue_wait_ms or 0.0),
+            float(event.peak_memory_bytes or 0),
+            float(event.energy_joules or 0.0),
+            *(1.0 if flag else 0.0 for flag in known),
+            1.0 if event.outcome == "completed" else 0.0,
+        )
+        return PlannerObservation(event.contract_fingerprint, features, eligible_resources, can_defer)
+
+
 @dataclass(frozen=True, slots=True)
 class PlannerAction:
     kind: ActionKind
@@ -55,7 +82,6 @@ class PlannerAction:
 
 
 class Policy(Protocol):
-    """Adapter contract for a future DQN/PPO or other learned policy."""
     def propose(self, observation: PlannerObservation) -> PlannerAction: ...
 
 
@@ -68,7 +94,6 @@ class PlannerDecision:
 
 
 class DeterministicSafetyShield:
-    """Hard constraints independent of reward functions and learned model output."""
     def validate(self, observation: PlannerObservation, action: PlannerAction) -> bool:
         if not isinstance(observation, PlannerObservation) or not isinstance(action, PlannerAction):
             return False
@@ -82,7 +107,6 @@ class DeterministicSafetyShield:
 
 
 class ConstrainedPlanner:
-    """Ask a policy for a proposal, then independently shield or use baseline."""
     def __init__(self, policy: Policy | None = None, shield: DeterministicSafetyShield | None = None) -> None:
         self.policy = policy
         self.shield = shield or DeterministicSafetyShield()
@@ -124,7 +148,6 @@ class ReplayTransition:
 
 
 class ReplayBuffer:
-    """Bounded FIFO experience buffer; storage only, not a neural-network trainer."""
     def __init__(self, capacity: int = 10_000) -> None:
         if type(capacity) is not int or capacity < 1 or capacity > 1_000_000:
             raise ValueError("capacity must be an integer from 1 to 1,000,000")
