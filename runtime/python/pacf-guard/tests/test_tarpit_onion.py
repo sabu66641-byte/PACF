@@ -16,6 +16,10 @@ class TarpitTests(unittest.TestCase):
     def test_requires_trusted_signal(self):
         self.assertIsNone(self.manager.acquire("subject-a", trusted_suspicion_signal=False, now=0))
 
+    def test_trust_signal_must_be_a_boolean(self):
+        with self.assertRaises(TypeError):
+            self.manager.acquire("subject-a", trusted_suspicion_signal="false", now=0)
+
     def test_non_finite_clock_is_rejected(self):
         with self.assertRaises(ValueError):
             self.manager.acquire("subject-a", trusted_suspicion_signal=True, now=float("inf"))
