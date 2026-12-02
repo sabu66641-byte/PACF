@@ -1,16 +1,18 @@
 # PACF Roadmap
 
-**Status:** proposed sequence. A phase is complete only when its exit criteria are demonstrated by reproducible tests.
+**Status:** proposed sequence. A phase is complete only when its exit criteria are demonstrated by reproducible tests. The foundational Compute Core documents define contracts and architecture; they do not by themselves complete an implementation phase.
 
-## Phase 0 — Common execution foundation
+## Phase 0 — Compute foundation and baseline
 
-- [ ] Define platform-neutral task, input, output, and result contracts.
-- [ ] Define deterministic identity/version semantics.
-- [ ] Define capability discovery and host-runtime adapter boundaries.
-- [ ] Establish a baseline executor with no PACF optimizations.
+- [ ] Define and version the platform-neutral Computation Contract.
+- [ ] Define task, input, dependency, output, correctness, freshness, and resource-budget semantics.
+- [ ] Define the deterministic baseline executor and reference-output harness.
+- [ ] Model heterogeneous compute resources and logical execution roles on one machine.
+- [ ] Define total-cost measurements for computation, transfer, synchronization, memory, contention, energy where measurable, and PACF overhead.
+- [ ] Define host/runtime adapter boundaries and capability references without allowing task self-authorization.
 - [ ] Establish correctness, performance, memory, and idle-overhead benchmarks.
 
-**Exit criteria:** identical task workloads can run through the baseline interface and produce reproducible reference outputs.
+**Exit criteria:** supported task workloads run through a baseline interface and produce reproducible reference outputs; contracts and resource measurements are testable.
 
 ## Phase 1 — CNF: necessity and reuse
 
@@ -67,12 +69,12 @@
 
 **Exit criteria:** error remains within declared bounds across supported task sequences.
 
-## Phase 7 — Dynamic Hierarchy
+## Phase 7 — Dynamic Hierarchy and heterogeneous placement
 
 - [ ] Simulate multiple logical execution nodes on one machine.
-- [ ] Model compute, transfer, synchronization, and failure costs.
-- [ ] Prototype dynamic coordinator selection.
-- [ ] Test topology churn and fallback.
+- [ ] Model compute, transfer, synchronization, locality, and failure costs.
+- [ ] Prototype dynamic coordinator and worker-role selection.
+- [ ] Test topology churn, uneven resource capacity, and fallback.
 
 **Exit criteria:** adaptive placement produces repeatable net benefit without unstable reconfiguration.
 
@@ -119,7 +121,7 @@
 
 **Exit criteria:** the learner demonstrates repeatable benefit on held-out workloads, never violates hard invariants, and falls back safely under uncertainty or model failure. It cannot control security policy, trust roots, or recovery authority.
 
-## Phase 12 — Advanced defensive reference runtime and integration
+## Phase 12 — Optional Python security reference package
 
 - [x] Create a separate, optional Python reference package for bounded local defense policy and active-defense dispatch.
 - [x] Add EWMA, CUSUM, and rolling median/MAD detector prototypes with cardinality limits.
@@ -133,9 +135,9 @@
 
 **Exit criteria:** the package remains optional and bounded; host permissions remain authoritative; held-out evaluation validates any ML benefit; production claims are deferred until independent review and deployment testing.
 
-**Current status:** reference implementation exists. The original Python 3.11–3.13 unit-test matrix passed before this security-assurance update. The expanded negative/regression, SAST, fuzzing, supply-chain, reproducibility, and signing workflows are tracked in Phase 13.
+**Current status:** an experimental reference implementation exists. The original Python 3.11–3.13 unit-test matrix passed before the later security-assurance expansion. This package does not implement the Compute Core.
 
-## Phase 13 — Boundary security assurance and adversarial verification
+## Phase 13 — Security assurance and adversarial verification
 
 - [x] Add 15 dedicated negative security regression tests for privilege denial, strict allow-listed action IDs, exact payload boundaries, maximum-plus-one, NUL/control characters, foreign pointer-like objects, invalid policy types, malformed URLs, invalid command order, and audit metadata.
 - [x] Run the regression suite in CI on Python 3.11, 3.12, and 3.13 with development diagnostics, debug allocator, and faulthandler.
@@ -145,7 +147,7 @@
 - [x] Add strict dependency vulnerability auditing and CycloneDX SBOM generation.
 - [x] Add pinned build backend, fixed source epoch, byte-for-byte double-build check, checksums, and Sigstore keyless signing for trusted main/tag builds.
 - [x] Add an ASan/UBSan and separate TSan workflow that explicitly reports pending until native C/C++ sources and CMake test targets exist.
-- [ ] Validate every new assurance workflow on GitHub Actions and review reports/artifacts.
+- [x] Validate the applicable Python, security-assurance, fuzz-smoke, reproducible-build/signing, and native-project-detection workflows on GitHub Actions.
 - [ ] Add native fuzz targets and run sanitizer suites once C/C++ host adapters are introduced.
 - [ ] Add independent-builder reproducibility and signature verification in the release consumer path.
 - [ ] Add host integration tests proving actual OS process identity, capability enforcement, driver/device access, ABI and pointer ownership boundaries.
@@ -153,7 +155,7 @@
 
 **Exit criteria:** all applicable blocking CI jobs pass; nightly fuzzing runs with preserved crash artifacts; dependency audit/SBOM and signed build provenance are verified; native sanitizer coverage is required when native sources exist; host permission boundaries are exercised in integration tests. A missing native project is marked pending, never reported as sanitizer success.
 
-**Current status:** the test cases, CI workflows, and specifications are committed on the security branch. GitHub Actions validation is pending. The native sanitizer job is deliberately pending until a native runtime exists.
+**Current status:** Python regression, security-assurance, fuzz-smoke, reproducible-build/signing, and native-project-detection workflows passed on the merged main state inspected for this roadmap update. Native sanitizer execution remains pending because no native C/C++ project exists. Host-backed permission behavior and deployment integration remain unvalidated.
 
 ## Cross-phase requirements
 
@@ -165,4 +167,4 @@
 - Redundancy must account for correlated failure domains, not merely process count.
 - Anomaly scores are not treated as proof of compromise or as authorization.
 - RL training is optional/offline; runtime inference is bounded and demand-loaded.
-- No phase is declared 100% from documentation alone.
+- No phase is declared complete from documentation alone.

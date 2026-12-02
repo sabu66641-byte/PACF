@@ -1,55 +1,53 @@
-# PACF Core Technology
+# PACF Compute Core
 
-**Status:** architecture specifications; no runtime implementation is implied.
+**Role:** primary computation architecture  
+**Status:** architecture specifications; no Compute Core runtime implementation is implied
 
-PACF's top-level role is a cross-platform mediation and trust-boundary layer between applications and host OS/runtime/driver/hardware facilities. This directory records the computation, resilience, and adaptation mechanisms that operate behind that boundary. See [Boundary Model](../docs/BOUNDARY_MODEL.md).
+The Compute Core is PACF's primary architecture. It aims to determine which work is necessary, avoid invalid recomputation, reduce unnecessary data movement, distribute work across eligible heterogeneous resources, select contract-valid precision and timing, and improve execution plans safely.
 
-This directory records the root mechanisms that define PACF. It is deliberately separate from PStudio and from the security-governance documents in `security/`.
+The [Compute Core charter](COMPUTE_CORE.md) defines the mission and subsystem boundaries. The foundational [Computation Contract](COMPUTATION_CONTRACT.md), [Execution Model](EXECUTION_MODEL.md), and [Heterogeneous Compute Fabric](HETEROGENEOUS_COMPUTE_FABRIC.md) define the first shared contracts and execution structure.
 
-## Core decision and resilience cycle
+The Security Core is the mandatory foundation that protects the Compute Core's requests, authority, host adapters, results, and artifacts. See [Security Core](../security/SECURITY_CORE.md). This directory is separate from PStudio and from the security-governance documents in security/.
 
-```text
-Task + Contract
-    |
-    v
-CNF: Is work necessary and provably reusable?
-    |
-    v
-Causal Data Fabric: What can this change affect?
-    |
-    v
-Stationary Data: Where should data and compute reside?
-    |
-    v
-Essence / Precision Gate: What is the minimum valid result?
-    |
-    v
-CRP + TCF: Can a provisional result be verified in time?
-    |
-    v
-Execution with task-approved redundancy
-    |
-    v
-Anomaly / Health Detection
-    |                        |
-    v                        v
-Verified recovery       RL plan proposal
-    |                        |
-    +------ Deterministic safety shield ------+
-                         |
-                         v
-                Baseline or approved plan
-                         |
-                         v
-                  Telemetry / replay
-```
+## Conceptual decision and execution cycle
 
-This is a conceptual map, not a mandatory linear pipeline. A task uses only the components required by its contract. The learner is advisory and cannot bypass proofs, authority checks, or the baseline executor.
+~~~text
+Computation Contract
+        |
+        v
+Dependency / version resolution
+        |
+        +--> CNF: execute, prove reuse, reduce, approximate, or fallback
+        |
+        +--> Causal Data Fabric: impact radius / recompute frontier
+        |
+        v
+Plan selection
+  - Heterogeneous Compute Fabric
+  - Stationary Data / locality
+  - Precision and resource budgets
+  - Temporal and resilience requirements
+        |
+        v
+Authorized execution
+        |
+        v
+Verification / refinement / publication
+        |
+        v
+Telemetry and bounded future-plan evaluation
+~~~
+
+This is a conceptual map, not a mandatory linear pipeline. A task uses only the components required by its contract. The Security Core remains a mandatory foundation at protected boundaries.
 
 ## Technology index
 
 | Document | Root responsibility |
 |---|---|
+| [Compute Core](COMPUTE_CORE.md) | Primary mission, design principles, boundaries, and development sequence |
+| [Computation Contract](COMPUTATION_CONTRACT.md) | Define task semantics, inputs, outputs, correctness, time, and resource constraints |
+| [Execution Model](EXECUTION_MODEL.md) | Coordinate decisions, execution, verification, publication, and adaptation |
+| [Heterogeneous Compute Fabric](HETEROGENEOUS_COMPUTE_FABRIC.md) | Distribute work across eligible resources and adapt logical topology |
 | [CNF](CNF.md) | Prove when computation can be reused, reduced, or omitted |
 | [Causal Data Fabric](CAUSAL_DATA_FABRIC.md) | Track dependencies and change impact |
 | [Stationary Data Architecture](STATIONARY_DATA_ARCHITECTURE.md) | Reduce unnecessary data movement and place compute near data |
@@ -64,20 +62,20 @@ This is a conceptual map, not a mandatory linear pipeline. A task uses only the 
 
 ## Reference implementation
 
-The optional Python package [PACF Guard](../runtime/python/pacf-guard/README.md) contains bounded prototypes for selected defensive and research components. See [Advanced Technologies](../docs/ADVANCED_TECHNOLOGIES.md) for the exact implementation boundary. This package is not part of the always-present core and does not make the corresponding distributed/runtime roadmap phases complete.
+The optional Python package [PACF Guard](../runtime/python/pacf-guard/README.md) contains bounded prototypes for selected defensive and research components. It is not part of the always-present Compute Core and does not make the corresponding runtime or distributed-execution roadmap phases complete. See [Advanced Technologies](../docs/ADVANCED_TECHNOLOGIES.md) for its exact implementation boundary.
 
 ## Global constraints
 
 1. Correctness and declared task semantics take precedence over resource savings.
-2. No heuristic alone may authorize skipping work.
+2. No computation is omitted without a valid proof or explicit task contract.
 3. Every optimization defines validity, invalidation, resource budgets, fallback, and measurable evidence.
 4. PACF must account for its own CPU, memory, bandwidth, energy, and idle overhead.
 5. Untrusted task metadata is never executable authority.
 6. Optional capabilities are demand-loaded; the core remains small.
-7. Every change that affects execution behavior must be inspectable and reversible.
+7. Every execution-plan change must be inspectable and reversible.
 8. Replicas do not become independent authorities; stale epochs cannot publish.
 9. Anomaly scores are evidence, not authorization.
-10. Learning policies select only statically approved action templates and always remain behind a deterministic safety shield.
+10. Learning policies select only statically approved action templates and remain behind an independent deterministic safety shield.
 
 ## Evidence labels
 

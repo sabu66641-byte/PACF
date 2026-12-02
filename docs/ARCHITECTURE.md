@@ -1,205 +1,149 @@
 # PACF Architecture
 
-**Status:** conceptual architecture; interfaces and subsystem boundaries are not frozen.
+**Status:** conceptual architecture; foundational contracts and subsystem boundaries are still being specified
 
-## 1. Position in the system
+## 1. Position and objective
 
-PACF is a **cross-platform mediation and trust-boundary layer** between applications and the host execution environment. It standardizes application requests, validates them, applies host-verified capability policy, routes through compatible adapters, validates results, and preserves causal provenance.
+PACF is an **adaptive computation architecture**. Its primary objective is to reduce unnecessary work and data movement, distribute necessary work across eligible heterogeneous resources, choose appropriate precision and timing, and safely improve execution plans.
 
-```text
-Application processes (untrusted request producers)
-                  |
-                  v
-Application / protocol adapters
-                  |
-                  v
-PACF boundary envelope + parser + policy gate
-  identity handoff | capabilities | ABI/schema | limits
-                  |
-                  v
-PACF execution, resilience, and scheduling services
-                  |
-                  v
-Host OS / runtime / driver adapters
-                  |
-                  v
-OS-controlled devices and hardware
-  CPU | GPU | RAM | Storage | Accelerators
-```
+The architecture has two named areas:
 
-PACF is not an OS kernel, hypervisor, driver, or hardware security boundary replacement. Host OS/runtime facilities retain final authority for process isolation, memory protection, identity, privileges, and device access. PACF never bypasses those controls. See [Boundary Model](BOUNDARY_MODEL.md) and [Boundary Request Envelope](../spec/BOUNDARY_ENVELOPE.md) for the normative design direction.
+- **Compute Core — primary:** computation contracts, necessity analysis, causal impact, placement, locality, precision, temporal validity, execution, and safe adaptation.
+- **Security Core — foundational:** identity, authorization, host mediation, integrity, provenance, failure containment, and audit. It protects the Compute Core but does not replace its purpose.
 
-## 2. Control and execution planes
+The host OS/runtime retains final authority over process isolation, memory protection, identity, privileges, driver access, and device permissions. PACF must preserve those controls.
 
-### Boundary plane
+~~~text
+Applications / workloads
+          |
+          v
+Security Core: bounded admission and host-backed authorization
+          |
+          v
++--------------------------------------------------------------+
+| COMPUTE CORE — PRIMARY                                       |
+|                                                              |
+| Computation Contract                                         |
+|      |                                                       |
+| CNF / Causal Data Fabric / Execution Planner                 |
+|      |                                                       |
+| Heterogeneous Compute Fabric / Stationary Data Architecture  |
+|      |                                                       |
+| Essence & Precision / CRP & TCF / Precision Debt              |
+|      |                                                       |
+| Execution / Verification / Bounded Adaptation                 |
++--------------------------------------------------------------+
+          |
+          v
+Security Core: adapter boundary, result assurance, audit
+          |
+          v
+Host OS / Runtime / Driver APIs -> CPU / GPU / Memory / Devices
+~~~
 
-- **Ingress adapters:** accept bounded, versioned request envelopes and normalize application-specific protocols.
-- **Identity handoff:** obtain caller identity from the trusted host adapter; request payloads cannot assert their own identity or privilege.
-- **Capability gate:** authorize the exact operation, target resource, scope, and lifetime before dispatch.
-- **ABI/platform adapters:** translate typed operations to supported host APIs without widening authority.
-- **Response gate:** validate output bounds, versions, ownership, freshness, and provenance before returning results.
+The diagram is a logical model, not an implementation claim. A task uses only the components needed by its contract. Security checks remain mandatory even when a task does not use an optional Compute Core subsystem.
 
-### Decision/control plane
+## 2. Compute Core
 
-- **CNF:** evaluates whether work is required, reusable, reducible, or safely eliminable.
-- **Causal Intelligence:** tracks dependencies and estimates the impact radius of changes.
-- **Precision Intelligence:** enforces task-specific accuracy and error budgets.
-- **Temporal Intelligence:** evaluates deadlines, freshness, and result usefulness.
-- **Topology Intelligence:** selects placement while accounting for compute, transfer, and synchronization cost.
-- **Health Intelligence:** runs deterministic invariant checks and bounded statistical anomaly detection.
-- **Resilience Coordinator:** selects task-approved redundancy, fencing, and failover procedures.
-- **Constrained Learning Controller:** proposes only pre-approved reversible execution-plan choices; a deterministic shield decides whether a proposal is allowed.
-- **Self-Evolving controller:** evaluates candidates and accepts only validated improvements.
+The Compute Core owns the computational objective and the decisions that realize it.
 
-### Execution plane
+### Contract and necessity
 
-- **Stationary Data Architecture:** keeps data resident and executes near it when beneficial.
-- **Resident Compute Cells:** bounded execution units associated with data ownership or locality.
-- **Redundancy fabric:** manages versioned replicas, checkpoints, standby workers, and coordinator epochs according to task-level RPO/RTO.
-- **Essence Gate:** exposes only the information and resolution required by the task contract.
-- **Dynamic Hierarchy:** allows aggregation and coordination roles to change instead of fixing one permanent central device.
-- **CRP / TCF:** manages provisional, verified, refined, and time-valid results.
+- **Computation Contract:** defines task semantics, inputs, outputs, correctness class, time, resource limits, and fallback.
+- **CNF:** decides whether work must run, can reuse a valid result, can be reduced under an explicit contract, or must fall back.
+- **Causal Data Fabric:** identifies which outputs may be affected by a change and defines the conservative recomputation frontier.
 
-The control plane must remain lightweight. Expensive analysis, training, and advanced detection should be optional or offline. The runtime should use compact telemetry summaries and bounded inference only when enabled.
+### Placement and execution
 
-## 3. Core execution lifecycle
+- **Heterogeneous Compute Fabric:** distributes eligible work across CPUs, GPUs, accelerators, and logical workers according to capabilities and total cost.
+- **Stationary Data Architecture:** keeps data resident and executes near it when this is cheaper and valid.
+- **Dynamic Hierarchy:** adapts coordinator and aggregation roles without assuming a permanent central device.
+- **Execution Model:** coordinates planning, resource reservation, execution, verification, and publication.
 
-1. Receive a bounded, versioned request envelope from an integrated application adapter.
-2. Parse and validate size, encoding, schema, operation ID, sequence, and resource-reference syntax.
-3. Obtain the actual caller identity from a trusted host integration; ignore caller-supplied privilege booleans.
-4. Authorize the exact capability, resource, scope, epoch, and deadline.
-5. Validate contract, dependency versions, ABI compatibility, and resource limits.
-6. Ask CNF whether a valid prior result can be reused or whether a safe subset is sufficient.
-7. Select data placement, redundancy profile, and execution location using total compute, transfer, synchronization, storage, and recovery cost.
-8. Execute only through the registered host adapter under the granted capability.
-9. Validate output bounds, status, provenance, integrity, freshness, and side-effect semantics before publication.
-10. Record minimized telemetry; an optional learner may propose an approved plan for a future epoch. Keep a known-safe fallback and rollback path.
+### Precision and time
 
-## 4. Resilience and adaptation loop
+- **Essence Gate / Precision Intelligence:** selects only the representation and precision allowed by the task contract.
+- **CRP / TCF:** refines results and validates whether they remain useful and fresh at publication.
+- **Precision Debt Management:** tracks approximation error and triggers refinement or exact recomputation.
 
-```text
-Telemetry / invariants
-        |
-        v
-Anomaly assessment
-        |
-        +--> observe / alert
-        |
-        +--> deterministic fence on hard invariant failure
-                    |
-                    v
-             Recovery controller
-                    |
-                    v
-          verified replica/checkpoint
-                    |
-                    v
-           staged self-healing
+### Resilience and improvement
 
-Healthy workload telemetry
-        |
-        v
-Offline replay / constrained RL
-        |
-        v
-Pre-approved action proposal
-        |
-        v
-Independent deterministic safety shield
-        |
-        +--> reject -> baseline
-        |
-        +--> accept -> bounded reversible action
-                            |
-                            v
-                   monitor / rollback
-```
+- **Redundancy:** selects task-approved checkpoint, replica, and recovery behavior.
+- **Health / Anomaly Detection:** observes workload drift and invariant violations with bounded overhead.
+- **Constrained Learning:** proposes only pre-approved reversible execution choices.
+- **Safe Self-Evolution:** validates candidate plans before adoption and retains rollback paths.
 
-Anomaly scores cannot by themselves authorize destructive or privileged action. RL cannot control the safety shield, trust roots, access policies, task correctness classes, or CNF proof requirements. The redundancy manager cannot make a stale replica authoritative.
+## 3. Security Core
 
-## 5. Subsystem responsibilities
+The Security Core is a mandatory cross-cutting foundation. Its role is to preserve the trust and authority required by every protected Compute Core decision.
 
-### CNF — Computational Necessity Field
+### Admission and authorization
 
-CNF is a decision framework, not a license to guess. A computation may be skipped only when a validity rule proves that a prior result remains correct for the current request, or when the task contract explicitly permits a bounded approximation.
+- bounded, versioned request parsing;
+- host-backed process/session identity;
+- scoped capability checks;
+- ownership and resource-handle validation;
+- denial of unsupported or ambiguous authority.
 
-**Computation Elimination Proof** should include input identity/version, dependency versions, validity conditions, output contract, and invalidation rules.
+### Execution and result assurance
 
-### Causal Data Fabric
+- host-authorized adapter registration and dispatch;
+- enforcement of host process, memory, and device boundaries;
+- resource and side-effect bounds;
+- result schema, integrity, provenance, version, and freshness checks;
+- fencing and bounded failure containment.
 
-Represents causal dependencies and change impact. **Impact Radius** identifies potentially affected outputs. **Causal Compression** communicates compact change descriptions while preserving access to authoritative source data. Compression must not erase information required to recompute or validate a result.
+### Integrity and governance
 
-### Stationary Data Architecture
+- protected trust roots and independent validators;
+- secret-minimized, bounded audit lineage;
+- dependency, SBOM, reproducible-build, signing, static-analysis, fuzz, and sanitizer gates as applicable.
 
-Prefers locality when it reduces total cost. **Resident Compute Cells**, **Predictive Placement**, **Boundary Fusion**, and a **Movement Budget** are candidate mechanisms. Replication or movement remains valid when it is cheaper or necessary for consistency.
+The Compute Core may optimize among valid, authorized choices. It cannot change identity, capability, trust-root, or security-policy decisions. Security is never traded for throughput.
 
-### Redundancy and fault tolerance
+See [Security Core](../security/SECURITY_CORE.md) and [Boundary Model](BOUNDARY_MODEL.md).
 
-Replicates only the state or work justified by a task's availability contract. Distinguish authoritative state from replicas, use epochs/leases to fence stale coordinators, and prevent duplicate side effects unless idempotency or transactional deduplication is guaranteed. Measure achieved RPO/RTO and replication overhead; do not claim protection from host-wide failure when all replicas share one host.
+## 4. Compute decision and execution lifecycle
 
-### Anomaly detection
+1. **Admit:** Security Core validates the bounded envelope and obtains host-backed authority evidence.
+2. **Normalize:** validate the Computation Contract and its task semantic version.
+3. **Establish baseline:** retain a known-safe deterministic candidate.
+4. **Resolve dependencies:** validate input/dependency versions and causal impact.
+5. **Decide necessity:** use CNF to prove reuse/elimination or select the required execution class.
+6. **Generate plans:** evaluate eligible compute resources, locality, transfer, precision, timing, and task-approved resilience.
+7. **Constrain:** reject plans that violate correctness, permission, memory, time, error, or freshness requirements; reserve bounded resources.
+8. **Execute:** dispatch only through host-authorized adapters.
+9. **Verify:** validate output semantics, provenance, integrity, error, and freshness.
+10. **Publish:** expose only the contract-permitted authoritative or provisional result.
+11. **Learn safely:** measure net cost and allow bounded, independently validated proposals for later tasks.
 
-Use deterministic invariant checks as the first layer, followed by compact statistical detectors such as EWMA, CUSUM, and rolling median/MAD. Advanced multivariate models are optional modules. Detection signals trigger predefined responses, not arbitrary code execution or privilege changes.
+This is a logical lifecycle, not a mandatory one-pass pipeline. CNF, causal analysis, precision selection, and refinement may be revisited when versions or task conditions change.
 
-### Constrained reinforcement learning
+## 5. Total-cost objective
 
-Use offline replay first and a bounded discrete action space. A learner may propose choices such as eligible placement, allowed scheduling priority, bounded concurrency, prefetch policy, or a task-approved redundancy tier. An independent deterministic shield enforces all correctness, capability, privacy, temporal, and resource constraints. Uncertain states fall back to the baseline policy.
+PACF must not optimize a single device metric in isolation. Candidate plans account for computation; data movement and transfer; synchronization and coordination; memory, cache, and storage pressure; queueing and contention; energy where measurable; redundancy, verification, and recovery; and planning, telemetry, and PACF overhead.
 
-### Essence Gate / Multi-Resolution Essence
+Correctness, authorization, ownership, and task freshness are hard constraints, not weighted preferences. A candidate that violates one is invalid regardless of its estimated speed.
 
-Selects the minimum information and precision that satisfies the task contract. Exactness-critical tasks must remain exact. Any approximate path needs an explicit error bound, validation method, and fallback.
+## 6. Lightweight operation
 
-### CRP — Continuous Refinement Pipeline
-
-A proposed staged model:
-
-1. Instant Approximation, with confidence and validity metadata.
-2. Async Verification within a resource budget.
-3. Progressive Compute Continuation when the algorithm supports resumable refinement.
-4. Silent Reconciliation when the difference is within the output contract.
-5. Adaptive Correction or selective exact recomputation when it is not.
-
-Asynchronous work is not free: it consumes compute, memory, bandwidth, and power. Delta correction is not generally valid for nonlinear or stateful computations.
-
-### TCF — Temporal Computation Fabric
-
-Tracks whether a result is still useful at publication time. A mathematically precise result can be operationally stale. The system must decide whether to publish, refine, discard, or recompute based on declared temporal semantics.
-
-### Precision Debt Management
-
-Tracks accumulated approximation error and its propagation through dependencies. If the error budget is exceeded or cannot be proven, refine or recompute from authoritative inputs.
-
-### Dynamic Hierarchy / Floating Core
-
-Reconfigures coordination and aggregation roles based on workload and measured costs. It must avoid creating a new centralized bottleneck or spending more on topology changes than they save.
-
-### Self-Evolving Architecture
-
-Generates candidate execution plans, replays representative workloads, compares correctness and cost, and adopts only validated plans. A constrained learner may supply candidates, but the independent policy shield and validation gate remain authoritative. No unrestricted runtime self-modifying code is assumed.
-
-## 6. Lightweight architecture
-
-PACF's own cost is part of the optimization objective.
-
-- Small always-present core.
-- Demand-loaded optional modules.
-- Compact, short-lived execution metadata.
-- Materialize only the graph region needed for current work.
-- Bound telemetry and policy-learning costs.
-- Keep RL training outside the minimal runtime; load only compact inference components when enabled.
-- Minimize idle work and release transient allocations promptly.
-
-Measure package size, loaded code, initialization peak, steady-state RAM/VRAM, active CPU/GPU overhead, replication/storage amplification, model inference cost, and idle footprint separately. No size or performance target is considered achieved without measurement.
+- Keep the always-present core small.
+- Demand-load optional capabilities.
+- Bound graph materialization, telemetry, background work, inference, retries, and replication.
+- Release transient metadata promptly.
+- Measure initialization peak, steady-state memory, active CPU/GPU overhead, transfer, energy, and idle footprint.
+- Preserve a deterministic baseline without PACF optimizations.
 
 ## 7. Failure and fallback
 
-Every optimization must define:
-- preconditions,
-- validity/invalidation conditions,
-- correctness oracle or comparison method,
-- timeout and resource budget,
-- failure behavior,
-- safe fallback,
-- telemetry needed to diagnose regressions.
+Every optimized path defines preconditions, invalidation, resource budgets, timeout behavior, correctness checks, and fallback.
 
-If validation is inconclusive, use the safe baseline path. If replication cannot satisfy the task contract, report degraded availability rather than silently weakening durability.
+When computation validity is inconclusive, do not skip the work. When authority is inconclusive, do not dispatch a protected operation. When output validity is inconclusive, do not publish it as authoritative.
+
+A fallback must itself be authorized and must preserve the task contract. It is not permission to bypass the host or security controls.
+
+## 8. Evidence and maturity
+
+Use **Concept**, **Specified**, **Prototyped**, **Validated**, and **Production-integrated** precisely. The presence of a document, architecture diagram, or passing documentation check does not prove runtime behavior.
+
+The current repository contains conceptual/specification documents and an experimental Python security/reference package. The Compute Core's execution mechanisms and native host integrations remain subject to the roadmap's reproducible exit criteria.
