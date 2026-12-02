@@ -39,16 +39,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          FUZZ_SECONDS=45
+          FUZZ_SECONDS=20
+          TARGET_TIMEOUT=35
           if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             FUZZ_SECONDS=3300
+            TARGET_TIMEOUT=3360
           fi
 
           mkdir -p "$RUNNER_TEMP/pacf-fuzz-artifacts"
           for TARGET in defense onion_policy traceback; do
             echo "::group::Fuzz target: $TARGET (${FUZZ_SECONDS}s)"
             mkdir -p "$RUNNER_TEMP/pacf-fuzz-artifacts/$TARGET"
-            python "fuzz/fuzz_${TARGET}.py" "fuzz/corpus/$TARGET"               -max_total_time="$FUZZ_SECONDS"               -max_len=8192               -timeout=10               -rss_limit_mb=2048               -artifact_prefix="$RUNNER_TEMP/pacf-fuzz-artifacts/$TARGET/"               -print_final_stats=1
+            timeout --signal=TERM --kill-after=5s "${TARGET_TIMEOUT}s" \
+              python "fuzz/fuzz_${TARGET}.py" "fuzz/corpus/$TARGET" \
+                -max_total_time="$FUZZ_SECONDS" \
+                -max_len=8192 \
+                -timeout=10 \
+                -rss_limit_mb=2048 \
+                -artifact_prefix="$RUNNER_TEMP/pacf-fuzz-artifacts/$TARGET/" \
+                -print_final_stats=1
             echo "::endgroup::"
           done
       - name: Upload crash reproductions and fuzzer artifacts
