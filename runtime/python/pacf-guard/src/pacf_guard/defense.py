@@ -188,8 +188,8 @@ class PolicyShield:
         return frozenset(allowed)
 
     def validate(self, proposal: SafeAction | int, context: ShieldContext) -> SafeAction:
-        if isinstance(proposal, bool):
-            raise TypeError("boolean values are not valid action identifiers")
+        if isinstance(proposal, bool) or not isinstance(proposal, (int, SafeAction)):
+            raise TypeError("action identifiers must be integers or SafeAction values")
         try:
             action = SafeAction(proposal)
         except ValueError as exc:
