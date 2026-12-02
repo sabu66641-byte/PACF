@@ -179,8 +179,14 @@ class AuditEvent:
                 raise ValueError("parent_event_id must be a bounded non-empty string")
             if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in self.parent_event_id):
                 raise ValueError("parent_event_id cannot contain control characters")
-        if len(self.reason_codes) > 16 or any(not isinstance(code, str) or not code or len(code) > 80 for code in self.reason_codes):
-            raise ValueError("reason_codes must contain at most 16 bounded strings")
+        if len(self.reason_codes) > 16 or any(
+            not isinstance(code, str)
+            or not code
+            or len(code) > 80
+            or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in code)
+            for code in self.reason_codes
+        ):
+            raise ValueError("reason_codes must contain at most 16 bounded strings without control characters")
 
 
 @dataclass(frozen=True, slots=True)
