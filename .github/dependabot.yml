@@ -6,7 +6,18 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
   - package-ecosystem: pip
-    directory: /runtime/python/pacf-guard
+    directory: /security/python/pacf-guard
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: pip
+    directory: /core
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: pip
+    directory: /security
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

@@ -1,27 +1,15 @@
 # Security Policy
 
-PACF is an early-stage research project. It is not currently suitable for production or safety-critical workloads.
+PACF is an early-stage research and implementation project. It is not suitable for production or safety-critical workloads until the relevant host integrations and independent reviews are complete.
 
 ## Reporting a vulnerability
 
-Please do not publish exploit details in a public issue. Contact the repository owner privately through the security contact mechanism configured on GitHub. Include affected revision, environment, impact, and a minimal reproduction where safe.
+Please do not publish exploit details in a public issue. Use the private security contact mechanism configured on GitHub. Include the affected revision, environment, impact, and a minimal reproduction where safe.
 
-## Security architecture
+## Repository handling
 
-The [security directory](security/README.md) contains the public-safe threat model, trust-boundary requirements, information-classification rules, secret-handling policy, integrity verification design, and self-healing recovery specification.
+The repository is public. Never commit passwords, tokens, private keys, recovery codes, private user data, or restricted operational details. Follow [security/POLICY.md](security/POLICY.md).
 
-The repository is public. Do not commit passwords, tokens, private keys, recovery codes, private user data, or restricted implementation details. See [Information Classification](security/CLASSIFICATION.md).
+## Architecture
 
-## Security principles
-
-- PACF must not bypass host OS security boundaries or application permissions.
-- Execution placement must respect process, device, and memory isolation.
-- Untrusted tasks and metadata must not be treated as executable instructions.
-- Candidate self-optimization plans must be bounded, inspectable, testable, and reversible.
-- Self-healing may restore only independently verified artifacts and must not modify its own trust roots or validators.
-- A failed validation must retain the known-safe execution path or stop safely.
-- Do not use PACF for safety-critical decisions until independently validated for that use.
-
-## Maturity statement
-
-These documents define intended controls only. PACF does not yet include an implemented secure runtime, automated self-healing, signing pipeline, or independent security audit.
+PACF's main objective is computation optimization. Security Core is the indispensable supporting boundary; it must preserve host OS permissions and prevent applications, planners, and learned policies from self-authorizing. See [security/README.md](security/README.md) and [security/THREAT_MODEL.md](security/THREAT_MODEL.md).

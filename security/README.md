@@ -1,44 +1,85 @@
 # PACF Security Core
 
-**Role:** mandatory foundational security architecture for the Compute Core  
-**Status:** design baseline; implementation and independent assurance are incomplete
+**位置づけ：Compute Coreを守る不可欠な基盤。** PACFの主目的は計算最適化であり、Security Coreは計算の入力、権限、実行境界、結果、保存データ、復旧を保護します。セキュリティを性能のために無効化することはありませんが、PACF自体をセキュリティ製品として定義し直すものでもありません。
 
-PACF's primary objective is computational optimization. The Security Core protects the inputs, authority, execution paths, host interfaces, artifacts, and results required for that optimization to remain correct and safe.
+## 構成
 
-This directory contains public-safe security architecture and governance documents. It must not contain passwords, API tokens, private keys, recovery codes, confidential customer data, or genuinely restricted implementation details. The repository is public.
+\`\`\`text
+security/
+├── README.md             # Security Coreの役割・境界・不変条件
+├── THREAT_MODEL.md       # 資産、脅威、信頼仮定、残余リスク
+├── ASSURANCE.md          # CI、negative tests、fuzz、SAST、SBOM、署名、sanitizer
+├── POLICY.md             # 情報分類・秘密情報の扱い
+├── RECOVERY.md           # artifact integrity・復旧・self-healing
+├── pyproject.toml        # Security Core Python reference package
+├── src/pacf_security/    # Security Coreの境界プリミティブ
+├── tests/                # Security Core専用テスト
+└── python/pacf-guard/    # 既存の任意・実験的な防御/研究参照パッケージ
+\`\`\`
 
-## Start here
+\`pacf_security\` はホスト連携前の境界参照実装です。\`pacf_guard\` は既存の実験パッケージで、完全なSecurity Coreや本番認証機構ではありません。両方をproduction-readyと扱ってはいけません。
 
-- [Security Core architecture](SECURITY_CORE.md) — purpose, responsibilities, invariants, and relationship to Compute Core.
-- [Threat Model](THREAT_MODEL.md) — assets, trust assumptions, threat scenarios, and residual risk.
-- [Trust Boundaries](TRUST_BOUNDARIES.md) — trust domains and boundary requirements.
-- [Information Classification](CLASSIFICATION.md) — public-safe information handling.
-- [Secret Handling](SECRET_HANDLING.md) — secret-management requirements.
-- [Self-Healing and Recovery](SELF_HEALING.md) — safe recovery boundaries.
-- [Integrity and Recovery](INTEGRITY_RECOVERY.md) — artifact integrity and restoration.
+## 信頼境界と権限
 
-Related cross-cutting assurance:
-- [Boundary Model](../docs/BOUNDARY_MODEL.md)
-- [Boundary Request Envelope](../spec/BOUNDARY_ENVELOPE.md)
-- [Security Assurance Gates](../docs/SECURITY_ASSURANCE.md)
+ホストOS/runtimeがプロセス識別、メモリ分離、ユーザー権限、デバイスアクセス、特権操作の最終権限を保持します。PACFはこれを置き換えず、ホストから与えられた限定的な権限を検証・仲介します。
 
-## Security principles
+| 領域 | 信頼上の扱い | 権限 |
+|---|---|---|
+| Application / task producer | 入力・task metadataは未信頼 | 計算を要求できるが権限は付与できない |
+| Compute Core | 契約に従う最適化ロジック | 有効な計画を選べるが認可は変更できない |
+| Security Core | セキュリティ上重要な検証境界 | 検証、ホスト証拠に基づく認可、拒否、fence、audit |
+| Host adapter | 狭い権限を持つ個別実装 | ホストから明示的に与えられた範囲のみ |
+| Host OS/runtime | 最終権限者 | identity、process、memory、device、permissionを強制 |
 
-1. Deny by default; grant only the minimum host-authorized capability for the required task, resource, scope, and duration.
-2. Preserve host OS process, memory, identity, user-permission, and device-access boundaries.
-3. Treat task descriptions, cache entries, telemetry, learned policies, plans, and adapters as untrusted until validated.
-4. Verify provenance and integrity before executing, publishing, or restoring artifacts.
-5. Keep trust roots, authorization policy, and independent validators outside the authority of self-optimization.
-6. Fail closed when protected authority or correctness is uncertain.
-7. Make recovery bounded, observable, auditable, and reversible.
-8. Keep secrets outside source control and ordinary telemetry.
+アプリケーションは \`authenticated=true\`、\`is_admin=true\`、\`trusted=true\`、独自capabilityなどを送って自分を認証・認可できません。権限は実際の呼び出し元プロセス/セッションに結びついた信頼できるホストアダプターから取得します。
 
-## Reference-code boundary
+## 保護対象となる処理順序
 
-The optional [PACF Guard package](../runtime/python/pacf-guard/README.md) provides limited local-defense and research prototypes. It does not implement the full Security Core and does not replace host authentication, authorization, process/device isolation, key management, durable audit storage, or independent security review.
+1. 長さ・形式・nestingの上限を適用します。
+2. version、schema、operation ID、resource referenceを検証します。
+3. ホスト連携から実際のcaller identityを取得します。
+4. operation・resource・scope・expiryが一致するcapabilityを確認します。
+5. ownership、ABI/handle、状態遷移、resource budgetを検証します。
+6. 登録済みのホスト許可アダプター経由で実行します。
+7. 結果のschema、bounds、version、provenance、integrity、freshnessを検証します。
+8. 契約上公開可能な結果だけを公開し、秘密を含まない限定的な監査記録を残します。
 
-## Current assurance boundary
+副作用は必要な検証・認可が終わる前に実行しません。未知のoperation、期限切れcapability、曖昧なauthority、未検証のpointer/handleは拒否します。
 
-Negative regression tests, bounded fuzz targets, SAST, dependency auditing, SBOM generation, reproducible builds, and Sigstore signing are wired for the current Python reference surfaces. Native ASan/UBSan/TSan execution is pending native C/C++ sources and test targets. Host-backed identity, device/ABI integration, deployment fault injection, and independent review remain open requirements.
+## 実装済みの境界プリミティブ
 
-Security is a foundational release gate, not the top-level product purpose. Its controls remain mandatory regardless of performance targets.
+\`src/pacf_security/admission.py\` は、request envelopeの厳格なフィールド検証、アプリ側の自己申告権限フィールドの拒否、ホストIDプロバイダーからのcaller context取得、operationとresourceを完全一致させた期限付きgrant確認を実装します。
+
+このコード自身はOS identityを認証しません。\`HostIdentityProvider\` は、実際のプロセス/セッションに証拠を結びつける信頼済みホスト実装で置き換える必要があります。単なるPythonオブジェクトを信頼することはできません。JSON parserでの重複key検出、各OSのhost adapter、driver/device/ABI境界は未実装です。
+
+## 必須不変条件
+
+- host OS/runtimeの権限が最終権限者です。
+- request payloadはidentity・権限・trust rootを自己付与できません。
+- placementやreplicationでcapability scopeを拡大しません。
+- application由来のraw pointer、kernel address、DMA addressを権限や有効handleとして扱いません。
+- 期限切れ・未検証・改ざん・古い結果をauthoritativeとして公開しません。
+- anomaly scoreは証拠であり、単独で認可・破壊的操作・trust root変更の根拠になりません。
+- 学習器とself-evolutionはtrust root、permission policy、独立validatorを変更できません。
+- recoveryは独立した信頼元で完全性・来歴が検証されたartifactだけを昇格します。
+- secretsとprivate user dataを通常のtelemetry/log/training dataに含めません。
+- 不明・不一致・検証不能の場合は拒否するか、明示的に許可された安全なbaselineに戻します。
+
+## 関連領域
+
+- [THREAT_MODEL.md](THREAT_MODEL.md)：資産、攻撃/障害シナリオ、残余リスク。
+- [ASSURANCE.md](ASSURANCE.md)：negative regression、fuzzing、SAST、依存監査、SBOM、再現可能build、署名、native sanitizer。
+- [POLICY.md](POLICY.md)：public repositoryへの保存ルールとcredential lifecycle。
+- [RECOVERY.md](RECOVERY.md)：artifact provenanceと安全な復旧。
+
+## 実行とテスト
+
+\`\`\`bash
+cd security
+python -m pip install -e .
+python -m unittest discover -s tests -v
+
+cd python/pacf-guard
+python -m pip install -e .
+python -m unittest discover -s tests -v
+\`\`\`

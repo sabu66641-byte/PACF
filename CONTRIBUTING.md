@@ -1,30 +1,28 @@
 # Contributing to PACF
 
-Thank you for helping develop PACF. PACF is an independent research project; keep its scope and repository separate from PStudio.
+PACF is an independent computation-architecture project. Keep it separate from PStudio.
 
-## Before proposing implementation
+## Before implementation
 
-1. Read the project [README](README.md), [Architecture](docs/ARCHITECTURE.md), and relevant specifications.
-2. State the problem, intended behavior, assumptions, and non-goals.
-3. Identify correctness risks, data movement, synchronization costs, and PACF's own overhead.
-4. Prefer a small, measurable experiment over a broad unverified implementation.
+1. Read the [Compute Core](core/README.md), [Security Core](security/README.md), and [Roadmap](docs/ROADMAP.md).
+2. State the intended behavior, assumptions, correctness contract, and non-goals.
+3. Identify compute, transfer, synchronization, memory, and PACF overhead.
+4. Prefer a small, measurable implementation over additional explanatory documents.
 
 ## Engineering expectations
 
-- Do not describe a proposed capability as implemented.
-- Preserve a correctness-first fallback.
-- Make approximation opt-in and bounded by an explicit contract.
-- Never skip work based only on a heuristic when correctness depends on it.
-- Measure against the same workload without PACF.
-- Report hardware, runtime, workload, warm-up, repetitions, and statistical summaries.
-- Track memory, CPU/GPU overhead, transfer volume, latency, and idle footprint.
-- Keep the core minimal; optional capabilities should not be loaded without need.
-- Avoid adding dependencies without documenting their size, role, and alternatives.
+- Put computational implementation in core/; do not treat Markdown as implementation.
+- Put security-boundary implementation and tests in security/; keep host identity and permissions authoritative in the host OS/runtime.
+- Keep optional experiments separate from the always-present core.
+- Never skip work on a heuristic alone; reuse requires a verifiable proof record.
+- Keep an exact deterministic baseline and safe fallback.
+- Make approximation explicit and bounded by a task contract.
+- Test correctness, failure behavior, resource bounds, and regressions.
+- Measure against the same workload without PACF; report latency, memory, transfer, energy where measurable, and active/idle overhead.
+- Do not describe a proposed capability as implemented or validated.
 
 ## Changes
 
-Use focused changes with clear commit messages. Include tests or a reproducible experiment for behavior changes. Document limitations and rollback behavior.
+Use focused changes and clear commit messages. Update code, tests, relevant CI, and the small set of canonical design documents together. Avoid duplicate specifications and unnecessary Markdown files. Include reproducible tests or experiments and document limitations and rollback behavior.
 
-## Project boundary
-
-Do not merge PStudio-specific engine or renderer code into PACF merely because it could be a future integration target. Any cross-project integration must be explicit, separately specified, and tracked in both projects without conflating their implementation status.
+Do not merge PStudio-specific engine or renderer code into PACF without an explicit, separately reviewed integration decision.
