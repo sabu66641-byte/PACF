@@ -64,6 +64,8 @@ class BoundedTarpitManager:
         now: float | None = None,
     ) -> TarpitLease | None:
         """Allocate a bounded decoy lease only for an upstream-approved signal."""
+        if type(trusted_suspicion_signal) is not bool:
+            raise TypeError("trusted_suspicion_signal must be bool")
         if not trusted_suspicion_signal:
             return None
         if not 0.1 <= requested_seconds <= self._max_seconds:
