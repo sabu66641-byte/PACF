@@ -40,6 +40,18 @@ These invariants apply to all core systems, host adapters, optional modules, red
 25. GAN-generated telemetry is synthetic test material and cannot silently become a trusted operational baseline.
 26. A classical quantum simulator cannot be used to claim physical entanglement, quantum advantage, or quantum-resistant security.
 
+## Boundary and build assurance
+
+35. Every supported application-to-host operation passes through a bounded, versioned PACF request envelope and the mandatory validation/authorization order.
+36. The application cannot self-assert authentication, administrator status, trusted identity, or a capability grant.
+37. Host identity and authorization evidence must be bound to the actual process/session by a trusted host adapter; a Python data object is not proof of identity.
+38. PACF never dereferences application-supplied pointers or accepts raw kernel/DMA addresses as authority; resource handles are resolved by their owning host adapter.
+39. No adapter side effect occurs before parsing, schema validation, host identity, capability authorization, resource ownership, and limit checks succeed.
+40. Returned results are validated for schema, bounds, version, ownership, integrity, and freshness before becoming authoritative.
+41. Boundary parsers have blocking negative regression tests and bounded coverage-guided fuzz targets.
+42. Security-relevant release artifacts are dependency-audited, represented in an SBOM, reproducibly built, checksummed, and signed with verifiable workflow identity.
+43. Native memory and concurrency claims require ASan/UBSan/TSan or equivalent platform-native validation; Python tests do not substitute for native coverage.
+
 ## Resource safety
 
 27. Every background operation has bounded CPU, memory, time, queue, and retry budgets.

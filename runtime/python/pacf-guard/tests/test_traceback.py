@@ -104,5 +104,27 @@ class TracebackTests(unittest.TestCase):
         self.assertIn("not attribution to a natural person", report.limitations[0])
 
 
+    def test_audit_reason_codes_reject_control_characters(self):
+        with self.assertRaises(ValueError):
+            AuditEvent.create(
+                event_id="safe-id",
+                actor_ref="service:test",
+                action="read",
+                resource_ref="cache:item",
+                decision="denied",
+                reason_codes=("bad\x00reason",),
+            )
+
+    def test_parent_event_id_rejects_control_characters(self):
+        with self.assertRaises(ValueError):
+            AuditEvent.create(
+                event_id="child",
+                actor_ref="service:test",
+                action="read",
+                resource_ref="cache:item",
+                decision="denied",
+                parent_event_id="bad\nparent",
+            )
+
 if __name__ == "__main__":
     unittest.main()

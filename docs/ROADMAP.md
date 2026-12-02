@@ -127,14 +127,33 @@
 - [x] Add bounded local decoy leases and an allow-listed adapter for an existing local Tor SOCKS5 proxy.
 - [x] Add a pure-Python Double-DQN prototype behind an independent deterministic action shield.
 - [x] Add a numeric-telemetry-only GAN prototype and a capped classical quantum state-vector simulator.
-- [x] Add 39 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
-- [ ] Run the CI matrix on GitHub and review all resulting artifacts.
+- [x] Add the original 39 local unit tests, a demonstration, usage documentation, and a Python 3.11–3.13 CI workflow.
 - [ ] Add host-backed identity, durable audit storage, signed model/artifact provenance, and deployment-level fault-injection tests before production use.
 - [ ] Benchmark package size, import cost, peak/steady-state memory, CPU use, idle footprint, false positives, and learning quality against deterministic baselines.
 
-**Exit criteria:** CI passes on all supported Python versions; the package remains optional and bounded; security review confirms all host permission checks remain authoritative; held-out evaluation validates any ML benefit; production claims are deferred until independent review and deployment testing.
+**Exit criteria:** the package remains optional and bounded; host permissions remain authoritative; held-out evaluation validates any ML benefit; production claims are deferred until independent review and deployment testing.
 
-**Current status:** reference implementation and local tests exist. The CI workflow is committed but has not yet been confirmed by a completed GitHub Actions run. This phase is not production-complete.
+**Current status:** reference implementation exists. The original Python 3.11–3.13 unit-test matrix passed before this security-assurance update. The expanded negative/regression, SAST, fuzzing, supply-chain, reproducibility, and signing workflows are tracked in Phase 13.
+
+## Phase 13 — Boundary security assurance and adversarial verification
+
+- [x] Add 15 dedicated negative security regression tests for privilege denial, strict allow-listed action IDs, exact payload boundaries, maximum-plus-one, NUL/control characters, foreign pointer-like objects, invalid policy types, malformed URLs, invalid command order, and audit metadata.
+- [x] Run the regression suite in CI on Python 3.11, 3.12, and 3.13 with development diagnostics, debug allocator, and faulthandler.
+- [x] Add coverage-guided Atheris/libFuzzer targets and seed corpora for defense envelopes, URL policy parsing, and audit/attribution metadata.
+- [x] Schedule nightly fuzzing with bounded time, input length, per-input timeout, process memory, and crash-artifact retention.
+- [x] Add CodeQL security-extended and Bandit SAST jobs.
+- [x] Add strict dependency vulnerability auditing and CycloneDX SBOM generation.
+- [x] Add pinned build backend, fixed source epoch, byte-for-byte double-build check, checksums, and Sigstore keyless signing for trusted main/tag builds.
+- [x] Add an ASan/UBSan and separate TSan workflow that explicitly reports pending until native C/C++ sources and CMake test targets exist.
+- [ ] Validate every new assurance workflow on GitHub Actions and review reports/artifacts.
+- [ ] Add native fuzz targets and run sanitizer suites once C/C++ host adapters are introduced.
+- [ ] Add independent-builder reproducibility and signature verification in the release consumer path.
+- [ ] Add host integration tests proving actual OS process identity, capability enforcement, driver/device access, ABI and pointer ownership boundaries.
+- [ ] Maintain reviewed threat-model coverage for each supported OS/runtime/device adapter.
+
+**Exit criteria:** all applicable blocking CI jobs pass; nightly fuzzing runs with preserved crash artifacts; dependency audit/SBOM and signed build provenance are verified; native sanitizer coverage is required when native sources exist; host permission boundaries are exercised in integration tests. A missing native project is marked pending, never reported as sanitizer success.
+
+**Current status:** the test cases, CI workflows, and specifications are committed on the security branch. GitHub Actions validation is pending. The native sanitizer job is deliberately pending until a native runtime exists.
 
 ## Cross-phase requirements
 

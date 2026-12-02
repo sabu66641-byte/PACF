@@ -39,10 +39,15 @@ class AttributionEvidence:
             raise TypeError("kind must be an EvidenceKind")
         if type(self.verified) is not bool:
             raise TypeError("verified must be bool")
-        if not self.independent_source or not self.note_code:
-            raise ValueError("evidence source and note code are required")
-        if self.technical_principal is not None and len(self.technical_principal) > 160:
-            raise ValueError("technical_principal is too long")
+        if not isinstance(self.independent_source, str) or not self.independent_source or not isinstance(self.note_code, str) or not self.note_code:
+            raise ValueError("evidence source and note code are required strings")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for value in (self.independent_source, self.note_code) for ch in value):
+            raise ValueError("evidence metadata cannot contain control characters")
+        if self.technical_principal is not None:
+            if not isinstance(self.technical_principal, str) or len(self.technical_principal) > 160:
+                raise ValueError("technical_principal must be a bounded string")
+            if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in self.technical_principal):
+                raise ValueError("technical_principal cannot contain control characters")
         if len(self.independent_source) > 160 or len(self.note_code) > 80:
             raise ValueError("evidence metadata is too long")
 
@@ -167,8 +172,21 @@ class AuditEvent:
             value = getattr(self, name)
             if not isinstance(value, str) or not value or len(value) > 240:
                 raise ValueError(f"{name} must be a non-empty string of at most 240 characters")
-        if len(self.reason_codes) > 16 or any(not isinstance(code, str) or not code or len(code) > 80 for code in self.reason_codes):
-            raise ValueError("reason_codes must contain at most 16 bounded strings")
+            if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+                raise ValueError(f"{name} cannot contain control characters")
+        if self.parent_event_id is not None:
+            if not isinstance(self.parent_event_id, str) or not self.parent_event_id or len(self.parent_event_id) > 240:
+                raise ValueError("parent_event_id must be a bounded non-empty string")
+            if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in self.parent_event_id):
+                raise ValueError("parent_event_id cannot contain control characters")
+        if len(self.reason_codes) > 16 or any(
+            not isinstance(code, str)
+            or not code
+            or len(code) > 80
+            or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in code)
+            for code in self.reason_codes
+        ):
+            raise ValueError("reason_codes must contain at most 16 bounded strings without control characters")
 
 
 @dataclass(frozen=True, slots=True)

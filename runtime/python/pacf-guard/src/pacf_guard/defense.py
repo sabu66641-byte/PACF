@@ -31,23 +31,28 @@ class DefenseContext:
     authorized: bool
     integrity_valid: bool
     rate_within_limit: bool
+    call_order_valid: bool = True
     anomaly_score: float = 0.0
     repeated_policy_violations: int = 0
     local_component_id: str | None = None
 
     def __post_init__(self) -> None:
-        if not self.request_id or len(self.request_id) > 240:
-            raise ValueError("request_id must be non-empty and at most 240 characters")
+        if not isinstance(self.request_id, str) or not self.request_id or len(self.request_id) > 240:
+            raise ValueError("request_id must be a non-empty string of at most 240 characters")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in self.request_id):
+            raise ValueError("request_id cannot contain control characters")
         if type(self.payload_size) is not int or type(self.max_payload_size) is not int:
             raise TypeError("payload sizes must be integers")
         if self.payload_size < 0 or self.max_payload_size <= 0:
             raise ValueError("payload sizes must be non-negative and max > 0")
-        for field_name in ("schema_valid", "authenticated", "authorized", "integrity_valid", "rate_within_limit"):
+        for field_name in ("schema_valid", "authenticated", "authorized", "integrity_valid", "rate_within_limit", "call_order_valid"):
             if type(getattr(self, field_name)) is not bool:
                 raise TypeError(f"{field_name} must be bool")
         if self.local_component_id is not None:
             if not isinstance(self.local_component_id, str) or not self.local_component_id or len(self.local_component_id) > 160:
                 raise ValueError("local_component_id must be a non-empty bounded string")
+            if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in self.local_component_id):
+                raise ValueError("local_component_id cannot contain control characters")
         if not math.isfinite(self.anomaly_score) or not 0.0 <= self.anomaly_score <= 1.0:
             raise ValueError("anomaly_score must be finite and in [0, 1]")
         if type(self.repeated_policy_violations) is not int or self.repeated_policy_violations < 0:
@@ -86,6 +91,11 @@ class DefenseEngine:
         self.repeated_violation_limit = repeated_violation_limit
 
     def evaluate(self, context: DefenseContext) -> DefenseDecision:
+        # Reject foreign/native pointer-like objects before touching attributes.
+        # Identity, capabilities and integrity values must come from a trusted
+        # host adapter; callers cannot pass arbitrary duck-typed request objects.
+        if not isinstance(context, DefenseContext):
+            raise TypeError("context must be a host-validated DefenseContext")
         reasons: list[str] = []
 
         # Layer 1: bounded input/schema validation.
@@ -93,6 +103,8 @@ class DefenseEngine:
             return DefenseDecision(DefenseAction.DENY, ("invalid_schema",), context.request_id)
         if context.payload_size > context.max_payload_size:
             return DefenseDecision(DefenseAction.DENY, ("payload_limit_exceeded",), context.request_id)
+        if not context.call_order_valid:
+            return DefenseDecision(DefenseAction.DENY, ("invalid_call_order",), context.request_id)
 
         # Layer 2: authentication and authorization. Statistical scores never
         # override these deterministic checks.
@@ -166,11 +178,26 @@ class ShieldContext:
     failover_allowed_by_task_contract: bool = False
     operator_review_required: bool = False
 
+    def __post_init__(self) -> None:
+        for field_name in (
+            "hard_invariant_failure",
+            "unknown_or_untrusted_state",
+            "background_work_present",
+            "verification_budget_available",
+            "standby_verified_and_fenced",
+            "failover_allowed_by_task_contract",
+            "operator_review_required",
+        ):
+            if type(getattr(self, field_name)) is not bool:
+                raise TypeError(f"{field_name} must be bool")
+
 
 class PolicyShield:
     """Deterministic allow-list for any learned planner's action proposals."""
 
     def allowed_actions(self, context: ShieldContext) -> FrozenSet[SafeAction]:
+        if not isinstance(context, ShieldContext):
+            raise TypeError("context must be a ShieldContext issued by the policy adapter")
         allowed = {SafeAction.BASELINE}
         if context.operator_review_required or context.hard_invariant_failure:
             allowed.add(SafeAction.REQUEST_OPERATOR_REVIEW)

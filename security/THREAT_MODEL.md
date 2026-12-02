@@ -28,6 +28,17 @@ The host OS/runtime remains the authority for process isolation, memory protecti
 - Resource-exhaustion inputs and accidental software defects.
 - Unauthorized access to logs, traces, or private data.
 
+## Boundary-specific threats
+
+- **Confused deputy:** an application tricks PACF into using a host capability the caller does not hold.
+- **Identity spoofing:** an envelope supplies `authenticated=true`, `is_admin=true`, or another self-asserted privilege marker.
+- **Parser differential/smuggling:** two adapters interpret duplicate fields, control characters, length encodings, or version fields differently.
+- **Resource/ABI boundary failure:** integer overflow, maximum-plus-one size, stale handle, invalid pointer, alignment error, or incompatible ABI crosses into native code.
+- **Call-order violation:** a command or state transition is delivered before its required validation/authorization stage.
+- **Adapter substitution:** untrusted metadata selects a different adapter, runtime, driver, or resource owner.
+- **Response forgery:** a compromised adapter returns a stale, malformed, or unauthenticated result that is then published as authoritative.
+- **CI or dependency compromise:** a malicious action, package, build dependency, or unsigned artifact enters the release path.
+
 ## Main threat scenarios
 
 | Scenario | Required defensive behavior |
@@ -44,6 +55,11 @@ The host OS/runtime remains the authority for process isolation, memory protecti
 | Poisoned telemetry biases anomaly baselines or RL | Exclude incident/untrusted data, preserve a deterministic baseline, require offline evaluation |
 | RL reward hacking favors throughput while violating task contracts | Enforce hard constraints outside reward; reject action before execution |
 | Stale or compromised RL model proposes an unsafe action | Verify model provenance and pass every action through the independent shield |
+| Application asserts its own administrator/authenticated flag | Ignore it; obtain caller identity and capabilities from the host adapter |
+| Oversized, NUL-containing, or reordered envelope reaches an adapter | Reject during bounded parsing before any side effect |
+| Host pointer or unvalidated device handle comes from an app payload | Reject opaque reference; resolve only through its owning host adapter |
+| Adapter returns a stale or malformed result | Fence the adapter result and reject publication |
+| Compromised dependency or build tool enters an artifact | Block on SAST/CVE audit, create SBOM, reproducibly rebuild, and verify signature provenance |
 
 ## PACF Guard reference-package risks
 
@@ -68,6 +84,8 @@ The host OS/runtime remains the authority for process isolation, memory protecti
 - Replayable training/evaluation splits and model versioning.
 - Audit records that exclude secret values.
 - Tested rollback and incident-response procedures.
+- Mandatory negative security regression tests and coverage-guided fuzzing for every ingress/parser boundary.
+- SAST, dependency CVE scans, SBOM generation, reproducible artifacts, signature verification, and native sanitizer jobs where applicable.
 
 ## Residual risks
 
@@ -75,4 +93,4 @@ A compromised host OS, stolen trusted signing key, flawed cryptographic implemen
 
 ## Review triggers
 
-Update this model when new adapters, remote execution, persistence, replication, machine learning, plugin loading, self-healing, self-evolution, or privilege-bearing features are introduced.
+Update this model when new adapters, remote execution, persistence, replication, machine learning, plugin loading, self-healing, self-evolution, privilege-bearing features, or new trust boundaries are introduced.

@@ -1,0 +1,70 @@
+name: PACF nightly coverage-guided fuzzing
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "runtime/python/pacf-guard/**"
+      - ".github/workflows/nightly-fuzz.yml"
+  push:
+    branches: [main]
+    paths:
+      - "runtime/python/pacf-guard/**"
+      - ".github/workflows/nightly-fuzz.yml"
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage-guided-fuzz:
+    name: Atheris/libFuzzer boundary targets
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 180 || 15 }}
+    defaults:
+      run:
+        working-directory: runtime/python/pacf-guard
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install PACF Guard and pinned Atheris engine
+        run: |
+          python -m pip install --no-deps -e .
+          python -m pip install atheris==3.1.0
+      - name: Run seeded fuzz targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          FUZZ_SECONDS=20
+          TARGET_TIMEOUT=35
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            FUZZ_SECONDS=3300
+            TARGET_TIMEOUT=3360
+          fi
+
+          mkdir -p "$RUNNER_TEMP/pacf-fuzz-artifacts"
+          for TARGET in defense onion_policy traceback; do
+            echo "::group::Fuzz target: $TARGET (${FUZZ_SECONDS}s)"
+            mkdir -p "$RUNNER_TEMP/pacf-fuzz-artifacts/$TARGET"
+            timeout --signal=TERM --kill-after=5s "${TARGET_TIMEOUT}s" \
+              python "fuzz/fuzz_${TARGET}.py" "fuzz/corpus/$TARGET" \
+                -max_total_time="$FUZZ_SECONDS" \
+                -max_len=8192 \
+                -timeout=10 \
+                -rss_limit_mb=2048 \
+                -artifact_prefix="$RUNNER_TEMP/pacf-fuzz-artifacts/$TARGET/" \
+                -print_final_stats=1
+            echo "::endgroup::"
+          done
+      - name: Upload crash reproductions and fuzzer artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacf-fuzz-artifacts-${{ github.run_id }}
+          path: ${{ runner.temp }}/pacf-fuzz-artifacts/
+          if-no-files-found: ignore
+          retention-days: 30
