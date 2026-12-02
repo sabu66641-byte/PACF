@@ -1,0 +1,32 @@
+# PACF Security Architecture
+
+**Status:** security design baseline; controls are not yet implemented or independently audited.
+
+This directory defines how PACF should protect trust boundaries, sensitive material, runtime integrity, and recovery behavior. It is not a certification or a claim of production security.
+
+## Important repository visibility rule
+
+The PACF repository is currently public. Therefore this directory contains only **public-safe security architecture**. Do not commit passwords, API tokens, private keys, recovery codes, confidential customer data, or genuinely restricted implementation details here.
+
+See:
+- [Information Classification](CLASSIFICATION.md)
+- [Threat Model](THREAT_MODEL.md)
+- [Trust Boundaries](TRUST_BOUNDARIES.md)
+- [Self-Healing and Recovery](SELF_HEALING.md)
+- [Integrity and Recovery](INTEGRITY_RECOVERY.md)
+- [Secret Handling](SECRET_HANDLING.md)
+
+## Security principles
+
+1. Deny by default; grant the minimum capability needed for one task and duration.
+2. Preserve host OS process, memory, device, and user-permission boundaries.
+3. Treat task descriptions, cache entries, telemetry, and candidate plans as untrusted input.
+4. Verify provenance and integrity before executing or restoring artifacts.
+5. Keep security policy and trust roots outside the authority of self-optimization.
+6. Fail closed to an authorized baseline path when trust or correctness is uncertain.
+7. Make recovery bounded, observable, auditable, and reversible.
+8. Keep secrets outside source control, including public and private Git history.
+
+## Current maturity
+
+These are requirements and design proposals. No self-healing agent, cryptographic verifier, sandbox, secret vault, signed release pipeline, or automated recovery mechanism is implemented merely by adding these documents.
