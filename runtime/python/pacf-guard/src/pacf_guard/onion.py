@@ -20,15 +20,29 @@ class TorProxyPolicy:
     require_https: bool = True
 
     def __post_init__(self) -> None:
-        if self.proxy_host not in {"127.0.0.1", "::1"}:
+        if not isinstance(self.proxy_host, str) or self.proxy_host not in {"127.0.0.1", "::1"}:
             raise ValueError("PACF only accepts a loopback Tor proxy endpoint")
-        if not 1 <= self.proxy_port <= 65535:
+        if type(self.proxy_port) is not int or not 1 <= self.proxy_port <= 65535:
             raise ValueError("proxy_port must be a valid TCP port")
+        if type(self.require_https) is not bool:
+            raise TypeError("require_https must be bool")
         if not self.allowed_hosts:
             raise ValueError("an explicit destination allow-list is required")
-        normalized = frozenset(host.lower().rstrip(".") for host in self.allowed_hosts)
-        if any(not host or "/" in host or "@" in host for host in normalized):
-            raise ValueError("allow-list entries must be hostnames")
+        try:
+            host_values = tuple(self.allowed_hosts)
+        except TypeError as exc:
+            raise TypeError("allowed_hosts must be an iterable of hostnames") from exc
+        if any(not isinstance(host, str) for host in host_values):
+            raise TypeError("every allow-list entry must be a string")
+        normalized = frozenset(host.lower().rstrip(".") for host in host_values)
+        if any(
+            not host
+            or len(host) > 253
+            or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in host)
+            or any(mark in host for mark in ("/", "@", ":", "[", "]", "\\"))
+            for host in normalized
+        ):
+            raise ValueError("allow-list entries must be bounded hostnames")
         object.__setattr__(self, "allowed_hosts", normalized)
 
     @property
@@ -37,6 +51,12 @@ class TorProxyPolicy:
         return f"socks5h://{host}:{self.proxy_port}"
 
     def validate_url(self, url: str) -> str:
+        if not isinstance(url, str):
+            raise TypeError("URL must be a string")
+        if not url or len(url) > 4096:
+            raise ValueError("URL must be non-empty and at most 4096 characters")
+        if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+            raise ValueError("URL cannot contain whitespace or control characters")
         parsed = urlsplit(url)
         if self.require_https and parsed.scheme.lower() != "https":
             raise PermissionError("only HTTPS destinations are permitted")
