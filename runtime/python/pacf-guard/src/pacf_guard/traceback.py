@@ -69,13 +69,19 @@ class AttributionEngine:
 
     def assess(self, evidence: Iterable[AttributionEvidence]) -> AttributionReport:
         grouped: dict[str, dict[str, float]] = {}
-        for item in evidence:
+        for evidence_index, item in enumerate(evidence):
+            if evidence_index >= 256:
+                raise ValueError("attribution evidence exceeds the 256-record bound")
             if not item.verified or item.technical_principal is None:
                 continue
             weight = self._TRUST_WEIGHTS[item.kind]
             if weight <= 0.0:
                 continue
+            if item.technical_principal not in grouped and len(grouped) >= 64:
+                raise ValueError("technical-principal cardinality exceeds the 64-principal bound")
             source_map = grouped.setdefault(item.technical_principal, {})
+            if item.independent_source not in source_map and len(source_map) >= 16:
+                raise ValueError("independent evidence-source count exceeds the 16-source bound")
             source_map[item.independent_source] = max(
                 source_map.get(item.independent_source, 0.0), weight
             )
