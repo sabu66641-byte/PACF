@@ -13,6 +13,7 @@ Every pull request and push to `main` runs the unit and negative regression suit
 Current negative cases include:
 - low-privilege requests for operations outside the granted capability set;
 - unknown, privileged, and malformed action identifiers;
+- commands that arrive outside the required validation/authorization sequence;
 - missing/invalid authentication or authorization ahead of later policy branches;
 - exact payload maximum and maximum-plus-one;
 - NUL and control-character fields;
