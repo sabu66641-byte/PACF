@@ -60,6 +60,10 @@ This is a conceptual map, not a mandatory linear pipeline. A task uses only the 
 | [Constrained Reinforcement Learning](REINFORCEMENT_LEARNING.md) | Optimize pre-approved reversible execution choices |
 | [Safe Self-Evolution](SELF_EVOLUTION.md) | Validate and adopt bounded execution-plan improvements |
 
+## Reference implementation
+
+The optional Python package [PACF Guard](../runtime/python/pacf-guard/README.md) contains bounded prototypes for selected defensive and research components. See [Advanced Technologies](../docs/ADVANCED_TECHNOLOGIES.md) for the exact implementation boundary. This package is not part of the always-present core and does not make the corresponding distributed/runtime roadmap phases complete.
+
 ## Global constraints
 
 1. Correctness and declared task semantics take precedence over resource savings.
@@ -80,4 +84,4 @@ This is a conceptual map, not a mandatory linear pipeline. A task uses only the 
 - **Prototyped:** code exists, but validation is incomplete.
 - **Validated:** reproducible tests support the stated behavior.
 
-All documents here are currently **Specified/Conceptual**. Nothing in this directory means the subsystem is implemented or production-secure.
+The architecture documents here remain **Specified/Conceptual**. Separate experimental Python reference modules exist for selected defensive and research techniques, but they are not integrated into a production PACF runtime and are not independently audited.
