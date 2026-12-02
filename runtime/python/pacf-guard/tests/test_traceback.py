@@ -112,7 +112,7 @@ class TracebackTests(unittest.TestCase):
                 action="read",
                 resource_ref="cache:item",
                 decision="denied",
-                reason_codes=("bad\\x00reason",),
+                reason_codes=("bad\x00reason",),
             )
 
     def test_parent_event_id_rejects_control_characters(self):
@@ -123,7 +123,7 @@ class TracebackTests(unittest.TestCase):
                 action="read",
                 resource_ref="cache:item",
                 decision="denied",
-                parent_event_id="bad\\nparent",
+                parent_event_id="bad\nparent",
             )
 
 if __name__ == "__main__":
