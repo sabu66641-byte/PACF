@@ -11,6 +11,23 @@ This package defines the versioned, platform-neutral data contracts shared by th
 - `TelemetryEvent`: bounded, payload-free execution metrics for later AIC feature extraction.
 - `RiskAssessment`: bounded score, confidence, freshness window, model identity, and evidence references.
 
+## Versioned wire format
+
+`encode_record()` and `decode_record()` provide a strict UTF-8 JSON representation for every shared record type. The wire envelope carries `schema_version`, a closed `record_type` discriminator, and a typed `payload`. Encoding is deterministic (sorted keys and compact separators); decoding reconstructs validated dataclasses.
+
+The decoder rejects unknown schema versions, unknown record types, missing or extra fields, duplicate JSON keys, non-finite numbers, malformed UTF-8, and records larger than 1 MiB. New fields therefore require an explicit schema-version change rather than silently changing existing message meaning. Compatibility negotiation and generated cross-language schemas/conformance suites remain future work.
+
+Example:
+
+```python
+from pacf_protocol import decode_record, encode_record
+
+wire_bytes = encode_record(command)
+validated_command = decode_record(wire_bytes)
+```
+
+The codec validates serialization shape and field constraints only. It does not authenticate the sender, sign messages, verify a payload digest against an external payload, or provide confidentiality.
+
 ## Trust boundaries
 
 The protocol is a schema, not an authentication system. A permission-token reference is not a credential. SC/host adapters must independently verify token issuer, signature, audience, scope, expiry, revocation, and caller binding. CC must never infer authorization from fields supplied by an untrusted caller. AIC outputs and telemetry are untrusted inputs.
@@ -23,7 +40,7 @@ Events contain aggregate measurements and identifiers needed for correlation. Th
 
 ## Versioning
 
-The initial schema version is `1.0`. Unknown versions are rejected by the strict in-process envelope. Backward/forward compatibility negotiation, canonical wire serialization, generated JSON Schema/Protobuf definitions, and cross-language conformance suites remain future work.
+The initial schema version is `1.0`. Unknown versions are rejected by the strict wire decoder. Backward/forward compatibility negotiation, generated JSON Schema/Protobuf definitions, and cross-language conformance suites remain future work.
 
 ## Development
 
