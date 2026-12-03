@@ -112,10 +112,12 @@ class InMemoryResultStore:
             raise ValueError("result_id must be a non-empty string")
         with self._lock:
             stored = self._records.get(result_id)
-            if stored is None:
+            if stored is None or not isinstance(stored, StoredResult):
+                return None
+            if not isinstance(stored.record, ResultRecord) or not isinstance(stored.output_bytes, bytes):
                 return None
             # Recheck on every read so accidental in-memory corruption fails closed.
-            if sha256_output_digest(stored.output_bytes) != stored.record.output_digest:
+            if stored.record.output_digest is None or sha256_output_digest(stored.output_bytes) != stored.record.output_digest:
                 return None
             return stored
 
@@ -282,6 +284,8 @@ class ComputationalNecessityField:
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "input_versions_changed_or_incomplete")
         if prior_result is None or proof is None:
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "no_proven_reusable_result")
+        if not isinstance(prior_result, ResultRecord):
+            return CNFOutcome(CNFDecision.EXECUTE_EXACT, "prior_result_malformed")
         if not isinstance(serialized_output, bytes):
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "serialized_output_unavailable")
         if prior_result.output_digest is None or sha256_output_digest(serialized_output) != prior_result.output_digest:
@@ -313,7 +317,12 @@ class ComputationalNecessityField:
             stored = result_store.get(result_id)
         except Exception:
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "result_store_unavailable")
-        if not isinstance(stored, StoredResult) or stored.record.result_id != result_id:
+        if (
+            not isinstance(stored, StoredResult)
+            or not isinstance(stored.record, ResultRecord)
+            or stored.record.result_id != result_id
+            or not isinstance(stored.output_bytes, bytes)
+        ):
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "stored_result_missing_or_unverifiable")
         if sha256_output_digest(stored.output_bytes) != stored.record.output_digest:
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "stored_output_digest_mismatch")
