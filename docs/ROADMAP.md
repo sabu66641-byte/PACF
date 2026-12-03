@@ -14,10 +14,11 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Add bounded structured telemetry events and a process-local reference sink.
 - [x] Emit baseline execution telemetry from Compute Core and expose a bounded AIC feature adapter.
 - [x] Add an optional Security Core risk-scorer plugin interface and a deterministic low-risk placeholder.
-- [ ] Add trusted token signature verification, schema compatibility negotiation, durable telemetry export, and measured hardware counters.
+- [x] Add a strict, deterministic, bounded JSON wire codec with explicit record types and schema-version checks.
+- [ ] Add compatibility negotiation, cross-language schema generation/conformance, trusted token signature verification, durable telemetry export, and measured hardware counters.
 - [ ] Add calibrated AIC anomaly models and operational review workflows.
 
-**Current status:** initial in-process schemas and adapters exist. Token references are not credentials; the current protocol does not authenticate or verify signatures. Telemetry is process-local and baseline measurements do not yet include actual transfer, memory, or energy counters. Risk scoring is advisory and high/expired/uncertain scores trigger review hold.
+**Current status:** in-process schemas and strict JSON serialization/deserialization now exist. The codec checks structure and field constraints but does not authenticate senders, sign messages, or verify payload digests against external payloads. Token references are not credentials. Telemetry is process-local and baseline measurements do not yet include actual transfer, memory, or energy counters. Risk scoring is advisory and high/expired/uncertain scores trigger review hold.
 
 ## Phase 0 — Compute foundation and baseline
 
@@ -25,22 +26,25 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Define input/dependency identity, output schema, correctness class, and compute/memory/transfer/concurrency/optional energy budgets.
 - [x] Implement a deterministic EXACT baseline execution entry point.
 - [x] Add cooperative cancellation and monotonic-deadline checkpoints to the baseline execution API.
+- [x] Enforce the stricter of max_compute_seconds, max_total_seconds, and a caller-supplied earlier deadline in the baseline execution path.
 - [x] Model eligible logical resources and choose a feasible single-resource plan under compute, total-time, memory, transfer, energy, and concurrency limits.
 - [ ] Define the full total-cost measurement harness, including hardware counters, synchronization, contention, memory pressure, energy, and active/idle PACF overhead.
 - [ ] Define enforceable cancellation for non-cooperative work and production host/runtime adapter contracts.
 - [ ] Establish reproducible correctness, performance, memory, startup, and idle-overhead benchmarks.
 
-**Current status:** stronger single-process reference foundation exists in `core/src/pacf_core`. Cooperative cancellation cannot forcibly terminate arbitrary blocking Python code. Phase 0 is not complete.
+**Current status:** stronger single-process reference foundation exists in `core/src/pacf_core`. The baseline enforces compute and total-time ceilings inside the operation; placement estimates account for modeled transfer/queue/planning costs separately. Cooperative cancellation cannot forcibly terminate arbitrary blocking Python code. Phase 0 is not complete.
 
 ## Phase 1 — CNF: necessity and reuse
 
 - [x] Implement task/input/contract-version matching for a prior result.
 - [x] Bind the local reuse proof record to an explicit SHA-256 digest of serialized output bytes.
-- [x] Reject missing/malformed/tampered output digests, stale results, malformed dependency state, and tampered proof metadata.
+- [x] Require the actual serialized output bytes to match the recorded digest before returning a reusable result.
+- [x] Add a bounded immutable in-memory ResultStore reference with no silent overwrite/eviction and digest checks at insertion and read.
+- [x] Reject missing/malformed/tampered output bytes and digests, stale results, malformed dependency state, and tampered proof metadata with exact fallback.
 - [ ] Bind proof issuance and output-byte verification to a trusted persistent result store and independently trusted checker.
 - [ ] Add signed provenance, durable invalidation, and adversarial full-recompute-oracle tests.
 
-**Current status:** conservative local reference logic exists. The unkeyed proof digest is not a signature or formal proof; output-byte verification and trusted persistent provenance remain open.
+**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. The reference store is process-local, bounded, non-durable, and not an authenticated trust anchor. The unkeyed proof digest is not a signature or formal proof; trusted persistent provenance and independent verification remain open.
 
 ## Phase 2 — Causal Data Fabric
 
