@@ -1,0 +1,184 @@
+import unittest
+
+from pacf_adaptive import ConstrainedPlanner, PlannerAction, ActionKind
+from pacf_core import (
+    BaselineExecutor, ComputationContract, ExecutionContext, ResourceBudget,
+)
+from pacf_protocol import CoreId, MessageEnvelope, MessageType, TelemetryEvent, InMemoryTelemetrySink
+from pacf_security import (
+    AdmissionController, CapabilityGrant, HostCallerContext, RequestEnvelope,
+    RiskReviewRequired,
+)
+from pacf_integration import (
+    AdaptiveTelemetryEndpoint, BaselineHostAdapter, ComputeTelemetryToAIC,
+    FanoutTelemetrySink, HostAdapterCapabilities, InProcessCoreBus, PACFRuntime,
+)
+
+
+class IdentityProvider:
+    def __init__(self, *, resource="host:python", expiry=100.0):
+        self.resource = resource
+        self.expiry = expiry
+
+    def resolve_caller(self, request_id):
+        return HostCallerContext(
+            "principal:test", "session:test",
+            (CapabilityGrant("compute.run", self.resource, self.expiry),),
+        )
+
+
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.request = RequestEnvelope(
+            "request-1", "compute.run", "host:python", 0, "compute.payload.v1"
+        )
+        self.contract = ComputationContract.create(
+            task_id="sum", semantic_version="1", inputs=[], output_schema="integer",
+            resource_budget=ResourceBudget(max_compute_seconds=2.0),
+        )
+        self.identity = IdentityProvider()
+        self.runtime = PACFRuntime(
+            AdmissionController(), self.identity, BaselineHostAdapter()
+        )
+
+    def test_security_admission_precedes_compute_execution(self):
+        calls = []
+        receipt = self.runtime.execute(
+            self.request, self.contract, lambda: calls.append("run") or 42, now=10.0
+        )
+        self.assertEqual(receipt.result.output, 42)
+        self.assertEqual(calls, ["run"])
+        self.assertEqual(receipt.resource_ref, "host:python")
+        self.assertEqual(receipt.request_id, "request-1")
+
+    def test_denied_request_never_calls_computation(self):
+        calls = []
+        identity = IdentityProvider(resource="other:resource")
+        runtime = PACFRuntime(AdmissionController(), identity, BaselineHostAdapter())
+        with self.assertRaises(PermissionError):
+            runtime.execute(
+                self.request, self.contract, lambda: calls.append("run"), now=10.0
+            )
+        self.assertEqual(calls, [])
+
+    def test_risk_hold_prevents_execution(self):
+        class HighRiskScorer:
+            def assess(self, envelope, *, now):
+                from pacf_protocol import RiskAssessment
+                return RiskAssessment("risk-1", "test-model", 0.99, 0.99, now, now + 10.0)
+
+        calls = []
+        runtime = PACFRuntime(
+            AdmissionController(risk_scorer=HighRiskScorer()),
+            self.identity,
+            BaselineHostAdapter(),
+        )
+        with self.assertRaises(RiskReviewRequired):
+            runtime.execute(
+                self.request, self.contract, lambda: calls.append("run"), now=10.0
+            )
+        self.assertEqual(calls, [])
+
+    def test_host_adapter_resource_mismatch_is_rejected(self):
+        class OtherAdapter(BaselineHostAdapter):
+            @property
+            def capabilities(self):
+                return HostAdapterCapabilities(
+                    "other-adapter", "1.0", ("gpu:0",), "in_process", False
+                )
+
+        runtime = PACFRuntime(AdmissionController(), self.identity, OtherAdapter())
+        with self.assertRaises(PermissionError):
+            runtime.execute(self.request, self.contract, lambda: 1, now=10.0)
+
+
+class CoreBusTests(unittest.TestCase):
+    def test_bus_round_trips_record_before_dispatch(self):
+        received = []
+        bus = InProcessCoreBus()
+        bus.register(CoreId.ADAPTIVE, lambda source, record: received.append((source, record)))
+        event = TelemetryEvent(
+            "event-1", "request-1", "a" * 64, 1.0, "cpu", "completed",
+            2.0, None, None, None, None,
+        )
+        bus.send(CoreId.COMPUTE, CoreId.ADAPTIVE, event)
+        self.assertEqual(received, [(CoreId.COMPUTE, event)])
+
+    def test_message_envelope_source_label_must_match(self):
+        bus = InProcessCoreBus()
+        bus.register(CoreId.ADAPTIVE, lambda source, record: None)
+        envelope = MessageEnvelope(
+            "message-1", "request-1", CoreId.SECURITY,
+            MessageType.COMMAND_REQUEST, "1.0", 1.0, "b" * 64,
+        )
+        with self.assertRaises(ValueError):
+            bus.send(CoreId.COMPUTE, CoreId.ADAPTIVE, envelope)
+
+    def test_bus_rejects_oversized_records(self):
+        bus = InProcessCoreBus(max_wire_bytes=256)
+        bus.register(CoreId.ADAPTIVE, lambda source, record: None)
+        event = TelemetryEvent(
+            "event-1", "request-1", "a" * 64, 1.0, "cpu", "completed",
+            2.0, None, None, None, None,
+        )
+        with self.assertRaises(ValueError):
+            bus.send(CoreId.COMPUTE, CoreId.ADAPTIVE, event)
+
+    def test_duplicate_registration_and_missing_destination_are_explicit(self):
+        bus = InProcessCoreBus()
+        handler = lambda source, record: None
+        bus.register(CoreId.ADAPTIVE, handler)
+        with self.assertRaises(KeyError):
+            bus.register(CoreId.ADAPTIVE, handler)
+        self.assertTrue(bus.unregister(CoreId.ADAPTIVE, handler))
+        with self.assertRaises(LookupError):
+            bus.send(
+                CoreId.COMPUTE, CoreId.ADAPTIVE,
+                TelemetryEvent("e", "c", "a" * 64, 1.0, "cpu", "completed", 1.0, None, None, None, None),
+            )
+
+
+class ThreeCoreTelemetryTests(unittest.TestCase):
+    def test_fanout_persists_and_delivers_cc_event_to_aic(self):
+        bus = InProcessCoreBus()
+        decisions = []
+        endpoint = AdaptiveTelemetryEndpoint(
+            ConstrainedPlanner(), on_decision=decisions.append
+        )
+        bus.register(CoreId.ADAPTIVE, endpoint)
+        memory = InMemoryTelemetrySink()
+        fanout = FanoutTelemetrySink((memory, ComputeTelemetryToAIC(bus)))
+        executor = BaselineExecutor(fanout)
+        contract = ComputationContract.create(
+            task_id="telemetry", semantic_version="1", inputs=[], output_schema="int"
+        )
+        result = executor.execute(contract, lambda: 9, correlation_id="request-telemetry")
+        self.assertEqual(result.output, 9)
+        self.assertEqual(len(memory), 1)
+        self.assertEqual(len(decisions), 1)
+        self.assertTrue(decisions[0].accepted)
+        self.assertEqual(decisions[0].action.kind, ActionKind.KEEP_BASELINE)
+
+    def test_fanout_attempts_every_destination_when_one_fails(self):
+        calls = []
+
+        class Broken:
+            def emit(self, event):
+                calls.append("broken")
+                raise RuntimeError("offline")
+
+        class Healthy:
+            def emit(self, event):
+                calls.append("healthy")
+
+        sink = FanoutTelemetrySink((Broken(), Healthy()))
+        event = TelemetryEvent(
+            "e", "c", "a" * 64, 1.0, "cpu", "completed", 1.0, None, None, None, None
+        )
+        with self.assertRaises(Exception):
+            sink.emit(event)
+        self.assertEqual(calls, ["broken", "healthy"])
+
+
+if __name__ == "__main__":
+    unittest.main()
