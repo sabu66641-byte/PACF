@@ -1,11 +1,12 @@
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 from pacf_core import (
     BaselineExecutor, CancellationToken, CNFDecision, CausalDataFabric,
     ComputationContract, ComputeResource, ComputationalNecessityField,
     CorrectnessClass, CostEstimate, DataResidency, ExecutionCancelled,
-    ExecutionContext, ExecutionDeadlineExceeded, InputVersion,
+    ExecutionContext, ExecutionDeadlineExceeded, InMemoryResultStore, InputVersion,
     NoFeasiblePlanError, NoTransferRouteError, ProofChecker, ResidentComputeCell,
     ResourceBudget, ResultRecord, TransferLink, UnknownDataResidencyError,
     estimate_data_movement, select_resource, sha256_output_digest,
@@ -38,29 +39,49 @@ class ContractTests(unittest.TestCase):
 class CNFTests(unittest.TestCase):
     def setUp(self):
         self.contract = ComputationContract.create(task_id="sum", semantic_version="1", inputs=[InputVersion("left", "v1"), InputVersion("right", "v3")], output_schema="integer", valid_until=100.0)
-        self.result = ResultRecord("r-1", "sum", "1", self.contract.fingerprint, self.contract.inputs, 10.0, 90.0, "a" * 64)
+        self.output_bytes = b'{"sum":4}'
+        self.result = ResultRecord(
+            "r-1", "sum", "1", self.contract.fingerprint, self.contract.inputs,
+            10.0, 90.0, sha256_output_digest(self.output_bytes),
+        )
         self.checker = ProofChecker()
         self.proof = self.checker.issue(self.contract, self.result, now=20.0)
 
-    def test_valid_proof_permits_reuse(self):
-        out = ComputationalNecessityField(self.checker).decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=self.proof, now=30.0)
+    def test_valid_proof_permits_reuse_only_with_matching_serialized_output(self):
+        out = ComputationalNecessityField(self.checker).decide(
+            self.contract, current_inputs=self.contract.inputs, prior_result=self.result,
+            proof=self.proof, serialized_output=self.output_bytes, now=30.0,
+        )
         self.assertEqual(out.decision, CNFDecision.REUSE_VALID_RESULT)
+        self.assertEqual(out.output_bytes, self.output_bytes)
+
+    def test_metadata_only_reuse_is_not_permitted(self):
+        out = ComputationalNecessityField(self.checker).decide(
+            self.contract, current_inputs=self.contract.inputs,
+            prior_result=self.result, proof=self.proof, now=30.0,
+        )
+        self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
+        self.assertEqual(out.reason, "serialized_output_unavailable")
 
     def test_unknown_dependency_forces_exact_execution(self):
-        out = ComputationalNecessityField().decide(self.contract, current_inputs=None, prior_result=self.result, proof=self.proof, now=30.0)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=None, prior_result=self.result, proof=self.proof, serialized_output=self.output_bytes, now=30.0)
         self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
 
     def test_changed_dependency_forces_exact_execution(self):
         current = (InputVersion("left", "v2"), InputVersion("right", "v3"))
-        out = ComputationalNecessityField().decide(self.contract, current_inputs=current, prior_result=self.result, proof=self.proof, now=30.0)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=current, prior_result=self.result, proof=self.proof, serialized_output=self.output_bytes, now=30.0)
         self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
 
     def test_expired_result_cannot_be_reused(self):
-        out = ComputationalNecessityField().decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=self.proof, now=91.0)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=self.proof, serialized_output=self.output_bytes, now=91.0)
         self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
 
     def test_tampered_proof_cannot_be_reused(self):
-        out = ComputationalNecessityField().decide(self.contract, current_inputs=self.contract.inputs, prior_result=self.result, proof=replace(self.proof, proof_digest="0" * 64), now=30.0)
+        out = ComputationalNecessityField().decide(
+            self.contract, current_inputs=self.contract.inputs, prior_result=self.result,
+            proof=replace(self.proof, proof_digest="0" * 64),
+            serialized_output=self.output_bytes, now=30.0,
+        )
         self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
 
     def test_output_digest_helper_hashes_exact_bytes(self):
@@ -74,12 +95,55 @@ class CNFTests(unittest.TestCase):
 
     def test_tampered_output_digest_invalidates_proof(self):
         tampered = replace(self.result, output_digest="b" * 64)
-        out = ComputationalNecessityField(self.checker).decide(self.contract, current_inputs=self.contract.inputs, prior_result=tampered, proof=self.proof, now=30.0)
+        out = ComputationalNecessityField(self.checker).decide(
+            self.contract, current_inputs=self.contract.inputs, prior_result=tampered,
+            proof=self.proof, serialized_output=self.output_bytes, now=30.0,
+        )
         self.assertEqual(out.decision, CNFDecision.EXECUTE_EXACT)
 
     def test_malformed_current_inputs_fail_closed(self):
-        out = ComputationalNecessityField().decide(self.contract, current_inputs=("left",), prior_result=self.result, proof=self.proof, now=30.0)
+        out = ComputationalNecessityField().decide(self.contract, current_inputs=("left",), prior_result=self.result, proof=self.proof, serialized_output=self.output_bytes, now=30.0)
         self.assertEqual(out.reason, "dependency_state_malformed")
+
+    def test_result_store_binds_reuse_to_saved_bytes(self):
+        store = InMemoryResultStore(capacity=2)
+        store.put(self.result, self.output_bytes)
+        out = ComputationalNecessityField(self.checker).decide_from_store(
+            self.contract, current_inputs=self.contract.inputs, result_id=self.result.result_id,
+            proof=self.proof, result_store=store, now=30.0,
+        )
+        self.assertEqual(out.decision, CNFDecision.REUSE_VALID_RESULT)
+        self.assertEqual(out.output_bytes, self.output_bytes)
+
+    def test_result_store_rejects_mismatched_bytes(self):
+        store = InMemoryResultStore()
+        with self.assertRaises(ValueError):
+            store.put(self.result, b"tampered")
+
+    def test_missing_or_corrupted_store_entry_falls_back_to_exact(self):
+        store = InMemoryResultStore()
+        missing = ComputationalNecessityField().decide_from_store(
+            self.contract, current_inputs=self.contract.inputs, result_id="missing",
+            proof=self.proof, result_store=store, now=30.0,
+        )
+        self.assertEqual(missing.decision, CNFDecision.EXECUTE_EXACT)
+        store.put(self.result, self.output_bytes)
+        stored = store._records[self.result.result_id]
+        object.__setattr__(stored, "output_bytes", b"tampered")
+        corrupted = ComputationalNecessityField().decide_from_store(
+            self.contract, current_inputs=self.contract.inputs, result_id=self.result.result_id,
+            proof=self.proof, result_store=store, now=30.0,
+        )
+        self.assertEqual(corrupted.decision, CNFDecision.EXECUTE_EXACT)
+
+    def test_result_store_does_not_silently_replace_or_evict(self):
+        store = InMemoryResultStore(capacity=1)
+        store.put(self.result, self.output_bytes)
+        with self.assertRaises(KeyError):
+            store.put(self.result, self.output_bytes)
+        other = replace(self.result, result_id="r-2")
+        with self.assertRaises(OverflowError):
+            store.put(other, self.output_bytes)
 
 
 class CausalTests(unittest.TestCase):
@@ -152,6 +216,17 @@ class ExecutionAndFabricTests(unittest.TestCase):
     def test_expired_deadline_is_rejected_before_work(self):
         with self.assertRaises(ExecutionDeadlineExceeded):
             BaselineExecutor().execute(self.contract, lambda: 42, context=ExecutionContext(deadline_at=0.0))
+
+    def test_baseline_enforces_total_time_budget(self):
+        contract = ComputationContract.create(
+            task_id="bounded", semantic_version="1", inputs=[], output_schema="int",
+            resource_budget=ResourceBudget(max_compute_seconds=5.0, max_total_seconds=0.5),
+        )
+        with patch("pacf_core.execution.monotonic", side_effect=[10.0, 10.0, 10.6, 10.7]):
+            with self.assertRaises(ExecutionDeadlineExceeded):
+                BaselineExecutor().execute_cooperative(
+                    contract, lambda context: context.checkpoint(),
+                )
 
     def test_resource_selector_chooses_lowest_total_cost(self):
         resources = (ComputeResource("cpu", "cpu", frozenset({"compute"}), 1024), ComputeResource("gpu", "gpu", frozenset({"compute"}), 4096))
