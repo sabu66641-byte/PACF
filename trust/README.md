@@ -1,6 +1,6 @@
 # PACF Trust Foundation — Security + Auto Recovery
 
-**位置づけ：信頼性基盤。** SecurityとAuto Recoveryを集約する、独立した保護・復旧基盤。 PACFの主目的は計算最適化です。Security Coreは要求、権限、実行境界、結果、保存データ、学習モデルの来歴、復旧操作を保護します。セキュリティを性能のために無効化しませんが、PACFの主目的をセキュリティ製品へ変えるものでもありません。
+**位置づけ：信頼性基盤。** SecurityとAuto Recoveryを集約する、独立した保護・復旧基盤。 PACFの主目的は計算最適化です。Trust FoundationのSecurity機能は要求、権限、実行境界、結果、保存データ、学習モデルの来歴、復旧操作を保護します。セキュリティを性能のために無効化しませんが、PACFの主目的をセキュリティ製品へ変えるものでもありません。
 
 ## 構成
 
@@ -69,6 +69,7 @@ AICのpolicy output、replay data、telemetry、recovery proposalはすべて未
 
 ```bash
 cd trust
+python -m pip install --no-deps -e ../interface/protocol
 python -m pip install --no-deps -e ../interface/protocol
 python -m pip install -e .
 python -m unittest discover -s tests -v

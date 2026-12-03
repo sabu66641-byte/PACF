@@ -46,11 +46,6 @@ World models, causal interventions, MCTS, intrinsic-curiosity curriculum, LLM re
 
 The offline dataset stores only bounded fingerprints, closed-schema planner actions, and exact-result measurements. Each record requires an explicit successful Compute Foundation contract/resource-gate result before admission. It supports canonical JSONL export/import with schema version and record digest, explicit record/byte limits, duplicate rejection, and deterministic workload-family holdout splits. The included store is in-memory: JSONL must be exported to a separately managed durable store for persistence. Hashes detect accidental or unsophisticated tampering, not an attacker with the ability to rewrite both records and hashes; signed provenance remains future work.
 
-## Recovery boundary
-
-`RecoveryCoordinator` implements a bounded state machine and emits `RecoveryProposal` values. It does not fence processes, restore files, restart services, promote artifacts, or call a shell. Every side effect requires an independent Trust Foundation/host adapter with its own authorization and artifact verification.
-
-A deterministic invariant failure or at least two independent corroborating signals are required to start recovery; a lone anomaly score is insufficient. Unverified authenticity, integrity, compatibility, or freshness moves the process to `MANUAL_HOLD`. Failed health/canary checks lead to rollback proposals. Transitions are bounded.
 
 ## Invariants
 
@@ -58,7 +53,7 @@ A deterministic invariant failure or at least two independent corroborating sign
 - AIC cannot grant or expand authority, alter trust roots, weaken Trust Foundation policy, or modify its own validator.
 - Model output, replay data, and telemetry are untrusted.
 - The learned policy is advisory; a deterministic shield and baseline remain available.
-- Recovery is staged, verified, reversible, and externally authorized.
+- AIC may provide advisory observations; recovery state transitions and all side-effect authorization remain in the Trust Foundation.
 - No untrusted telemetry or model output becomes an executable command.
 - Learning and recovery overhead must be measured; optional models should be demand-loaded.
 
