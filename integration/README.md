@@ -25,7 +25,7 @@ The Cores never import Integration or one another's package implementation. They
 
 ## Trust and runtime limits
 
-The caller-supplied request envelope is not identity proof. Admission relies on the injected host identity provider and Security Core's deterministic grant check. AIC risk signals can place a request on review hold but cannot grant permission.
+The caller-supplied request envelope is not identity proof. The reference grant path relies on the injected host identity provider and Security Core's deterministic scope check. For opaque `PermissionTokenRef` admission, an injected `HostPermissionVerifier` is mandatory; it must use host-held trust material to verify issuer, signature, audience, revocation, and caller/session binding. If the verifier is absent, throws, or rejects, execution is not called. PACF does not ship signing keys or a production crypto/key-management backend. AIC risk signals can place a request on review hold but cannot grant permission.
 
 The bus source label is not an authenticated identity. Production transports must add host-bound authentication, replay protection, authorization, durable delivery, and back-pressure. The included baseline adapter cannot terminate arbitrary blocking Python code; a process/native adapter must implement and truthfully declare hard cancellation. This package does not yet implement remote networking or physical CPU/GPU execution.
 

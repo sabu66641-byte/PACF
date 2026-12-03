@@ -40,6 +40,8 @@ The AIC risk score is advisory. It cannot grant authority or override determinis
 
 Events contain aggregate measurements and identifiers needed for correlation. They do not contain source payloads, raw user content, credentials, or raw process identity. Unknown hardware metrics remain unknown rather than being fabricated. The in-memory sink rejects capacity overflow instead of silently dropping old events. `SQLiteTelemetrySink` adds append-only local persistence, unique event IDs, byte/event limits, and sequence-cursor reads. The SQLite database is not an authenticated audit log: retention, access control, encryption, backups, signed export, and remote delivery remain host/deployment responsibilities.
 
+The stable v1.0 `TelemetryEvent` fields are intentionally not expanded in-place. Additional counters and cost components can be introduced under a negotiated future schema version; this avoids silently breaking native or remote clients that already consume v1.0.
+
 ## Versioning
 
 The initial schema version is `1.0`. Unknown versions are rejected by the strict wire decoder. Exact-version compatibility negotiation, JSON Schema, and cross-language wire vectors are now present. Protobuf/code generation and non-Python conformance executors remain future extensions.

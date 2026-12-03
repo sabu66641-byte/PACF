@@ -19,10 +19,11 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Publish a language-neutral JSON Schema and versioned conformance vectors for all six wire record types.
 - [x] Add a bounded SQLite telemetry store with cursor-based reads and explicit overflow behavior.
 - [x] Add a thin Integration Layer with synchronous protocol routing, SC-before-CC host-adapter composition, and CC-to-AIC advisory telemetry delivery.
-- [ ] Add host-backed token signature/revocation verification, external telemetry export, and real OS/device hardware-counter adapters.
+- [x] Define a host-injected PermissionTokenVerifier contract and wire token admission through SC and Integration; absent/rejecting verifiers fail closed.
+- [ ] Implement concrete host-held signature/revocation verification, external telemetry export, and real OS/device hardware-counter adapters.
 - [ ] Add calibrated AIC anomaly models and operational review workflows.
 
-**Current status:** exact-version negotiation, language-neutral schema, conformance vectors, strict JSON codec, bounded in-memory telemetry, and durable local SQLite telemetry storage exist. The Integration Layer wires the reference flow, but the in-process route is not an authenticated transport. Token references are not credentials; production signature/revocation verification is not implemented. SQLite is durable storage, not a signed audit log. Hardware counters remain provider-supplied and unknown until a host/device adapter measures them. Risk scoring remains advisory.
+**Current status:** exact-version negotiation, language-neutral schema, conformance vectors, strict JSON codec, bounded in-memory telemetry, and durable local SQLite telemetry storage exist. The Integration Layer wires the reference flow, but the in-process route is not an authenticated transport. Token references are not credentials; a host-verifier interface exists, but concrete host signature/revocation verification is not implemented. SQLite is durable storage, not a signed audit log. Hardware counters remain provider-supplied and unknown until a host/device adapter measures them. Extended synchronization/contention/active-idle measurements are retained in local `ExecutionResult.measurements`; the stable v1.0 wire event intentionally remains unchanged. Risk scoring remains advisory.
 
 ## Phase 0 — Compute foundation and baseline
 

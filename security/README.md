@@ -38,6 +38,8 @@ AICのpolicy output、replay data、telemetry、recovery proposalはすべて未
 
 `pacf_security` はOS identityを自ら認証しません。`HostIdentityProvider` は実際のプロセス/セッションに証拠を結びつける信頼済みホスト実装で置き換える必要があります。単なるPythonオブジェクトを信頼境界として扱えません。
 
+`PermissionTokenRef`はbearer secretを含まない参照値です。`HostPermissionVerifier`はホスト側の信頼鍵・発行者allowlist・失効情報を使用し、署名、audience/resource、scope、expiry、principal/sessionとの結合を検証するための差し込み契約です。`AdmissionController.admit_with_token()`は要求scopeと呼出主体を事前照合し、ホストVerifierが明示的に`True`を返した場合だけ次へ進みます。PACFには検証鍵・秘密鍵・本番用署名検証器を同梱していません。Verifier未設定、例外、拒否はfail-closedです。
+
 ## 必須不変条件
 
 - host OS/runtimeの権限が最終権限者です。
