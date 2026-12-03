@@ -56,7 +56,7 @@ def main() -> None:
     verifier = SyntheticVerifiedMeasurements()
 
     # Four verified examples from four different workload families.
-    for index, family in enumerate(("d", "e", "f", "g")):
+    for index, family in enumerate(("d", "e", "f", "0")):
         sample = make_sample(family, 18.0 + index * 2.0)
         memory.append_verified(
             ExperimentEvidence((4.0, 0.0), sample),

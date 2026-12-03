@@ -114,7 +114,7 @@ class AuthorityTests(unittest.TestCase):
 
 class AuthorityGrantForTests:
     @staticmethod
-    def small_budget():
+    def small_budget(max_cpu_ms=20):
         from pacf_adaptive.authority import AuthorityGrant
         return AuthorityGrant(
             "aic.autonomous",
@@ -122,7 +122,7 @@ class AuthorityGrantForTests:
             AIC_AUTONOMOUS_GRANT.resource_scopes,
             AuthorityBudget(
                 max_calls_per_cycle=64,
-                max_cpu_ms_per_cycle=20,
+                max_cpu_ms_per_cycle=max_cpu_ms,
                 max_memory_bytes_per_call=8 * 1024 * 1024,
                 max_experiments_per_cycle=2,
                 max_records_per_cycle=16,
@@ -153,14 +153,14 @@ class EpisodicPolicyTests(unittest.TestCase):
         self.assertEqual(decision, self.action)
 
     def test_cross_family_evidence_generalizes_to_nearby_context(self):
-        for family in ("d", "e", "f", "g"):
+        for family in ("d", "e", "f", "0"):
             self.add((4.0, 0.0), family)
         unseen = PlannerObservation(digest("a"), (4.1, 0.0), ("cpu-0", "gpu-0"))
         decision = VerifiedEpisodicPolicy(self.memory).propose(unseen)
         self.assertEqual(decision, self.action)
 
     def test_out_of_distribution_or_ineligible_action_falls_back(self):
-        for family in ("d", "e", "f", "g"):
+        for family in ("d", "e", "f", "0"):
             self.add((4.0, 0.0), family)
         ood = PlannerObservation(digest("a"), (10000.0, 0.0), ("cpu-0", "gpu-0"))
         self.assertEqual(
@@ -174,7 +174,7 @@ class EpisodicPolicyTests(unittest.TestCase):
         )
 
     def test_regressing_cost_dimension_prevents_policy_selection(self):
-        for family in ("d", "e", "f", "g"):
+        for family in ("d", "e", "f", "0"):
             regression = sample(
                 self.action, family, elapsed_saved=30.0, cpu_saved=20.0,
                 transfer_saved=10, memory_saved=-128,
@@ -187,7 +187,7 @@ class EpisodicPolicyTests(unittest.TestCase):
         )
 
     def test_ambiguous_energy_metric_is_not_fabricated_or_ignored_when_known(self):
-        for family in ("d", "e", "f", "g"):
+        for family in ("d", "e", "f", "0"):
             evidence = sample(
                 self.action, family, energy_saved=-1.0,
             )
@@ -199,7 +199,7 @@ class EpisodicPolicyTests(unittest.TestCase):
         )
 
     def test_memory_replay_balances_workload_families(self):
-        for family in ("d", "e", "f", "g"):
+        for family in ("d", "e", "f", "0"):
             for _ in range(4):
                 self.add((4.0, 0.0), family)
         batch = self.memory.sample_balanced(4, seed=7)
@@ -254,13 +254,13 @@ class AutonomousCycleTests(unittest.TestCase):
         self.assertEqual(report.finding, ImprovementFinding.EVIDENCE_REJECTED)
 
     def test_budget_exhaustion_never_switches_to_production(self):
-        authority = CapabilityAuthority()
+        authority = CapabilityAuthority((AuthorityGrantForTests.small_budget(max_cpu_ms=20),))
         observation = PlannerObservation(digest("a"), (4.0, 0.0), ("gpu-0",))
         engine = AutonomousImprovementEngine(
             VerifiedEpisodicMemory(), authority=authority, verifier=AcceptEvidence()
         )
         report = engine.run_cycle(
-            observation, runner=FakeRunner(), estimated_cpu_ms_per_experiment=80
+            observation, runner=FakeRunner(), estimated_cpu_ms_per_experiment=20
         )
         self.assertEqual(report.experiences_added, 1)
         self.assertEqual(report.finding, ImprovementFinding.SANDBOX_BUDGET_EXHAUSTED)
