@@ -92,9 +92,16 @@ class AuthorityTests(unittest.TestCase):
 
     def test_ai_cannot_reset_its_own_quota(self):
         authority = CapabilityAuthority()
+        host_token = object()
+        guarded = CapabilityAuthority(
+            (AuthorityGrantForTests.small_budget(),),
+            host_controller_token=host_token,
+        )
         with self.assertRaises(PermissionError):
-            authority.reset_cycle(actor="aic.autonomous")
-        authority.reset_cycle(actor=CapabilityAuthority.TRUST_CONTROLLER)
+            guarded.reset_cycle(controller_token=object())
+        with self.assertRaises(PermissionError):
+            guarded.reset_cycle(controller_token="trust.host")
+        guarded.reset_cycle(controller_token=host_token)
 
     def test_experiment_and_cpu_quotas_are_enforced(self):
         grant = AuthorityGrantForTests.small_budget()

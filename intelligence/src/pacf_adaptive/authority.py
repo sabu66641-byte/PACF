@@ -119,9 +119,12 @@ class AuthorityDecision:
 class CapabilityAuthority:
     """Default-deny, immutable grant set with host-reset resource quotas."""
 
-    TRUST_CONTROLLER = "trust.host"
-
-    def __init__(self, grants: Iterable[AuthorityGrant] = (AIC_AUTONOMOUS_GRANT,)) -> None:
+    def __init__(
+        self,
+        grants: Iterable[AuthorityGrant] = (AIC_AUTONOMOUS_GRANT,),
+        *,
+        host_controller_token: object | None = None,
+    ) -> None:
         grant_map: dict[str, AuthorityGrant] = {}
         for grant in grants:
             if not isinstance(grant, AuthorityGrant):
@@ -131,6 +134,9 @@ class CapabilityAuthority:
             grant_map[grant.principal_id] = grant
         self._grants = dict(grant_map)
         self._usage = {principal: _Usage() for principal in grant_map}
+        # The host retains this object. AIC receives only the authority instance,
+        # never the controller token, so a caller-supplied role string cannot reset quotas.
+        self.__host_controller_token = host_controller_token
 
     def authorize_and_consume(
         self,
@@ -171,9 +177,12 @@ class CapabilityAuthority:
         usage.records += records
         return AuthorityDecision(True, "allowed_within_fixed_grant")
 
-    def reset_cycle(self, *, actor: str) -> None:
-        """Only the trusted host scheduler may start a new quota window."""
-        if actor != self.TRUST_CONTROLLER:
+    def reset_cycle(self, *, controller_token: object) -> None:
+        """Only the host-held, unforgeable-by-reference token may reset quotas."""
+        if (
+            self.__host_controller_token is None
+            or controller_token is not self.__host_controller_token
+        ):
             raise PermissionError("only the Trust Foundation host controller may reset AIC quotas")
         for usage in self._usage.values():
             usage.calls = 0
