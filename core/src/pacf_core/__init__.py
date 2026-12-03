@@ -15,6 +15,7 @@ from .locality import (
     DataResidency, MovementEstimate, NoTransferRouteError, ResidentComputeCell,
     TransferLink, UnknownDataResidencyError, estimate_data_movement,
 )
+from .stores import SQLiteResultStore
 from pacf_protocol import InMemoryTelemetrySink, TelemetryEvent, TelemetrySink
 
 __all__ = [
@@ -25,7 +26,7 @@ __all__ = [
     "ExecutionResult", "ImpactResult", "InputVersion", "InMemoryResultStore",
     "InMemoryTelemetrySink", "MovementEstimate", "NoFeasiblePlanError", "NoTransferRouteError",
     "PlacementPlan", "ProofChecker", "RecomputeFrontier", "ResidentComputeCell",
-    "ResourceBudget", "ResultRecord", "ResultStore", "StoredResult", "TelemetryEvent",
+    "ResourceBudget", "ResultRecord", "ResultStore", "SQLiteResultStore", "StoredResult", "TelemetryEvent",
     "TelemetrySink", "TransferLink", "UnknownDataResidencyError",
     "estimate_data_movement", "select_resource", "sha256_output_digest",
 ]

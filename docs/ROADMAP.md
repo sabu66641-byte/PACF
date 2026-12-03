@@ -40,11 +40,12 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Bind the local reuse proof record to an explicit SHA-256 digest of serialized output bytes.
 - [x] Require the actual serialized output bytes to match the recorded digest before returning a reusable result.
 - [x] Add a bounded immutable in-memory ResultStore reference with per-result and aggregate byte limits, no silent overwrite/eviction, and digest checks at insertion and read.
+- [x] Add a SQLite-backed durable local ResultStore reference with transactional inserts, byte/entry limits, restart persistence, and read-time digest checks.
 - [x] Reject missing/malformed/tampered output bytes and digests, stale results, malformed dependency state, and tampered proof metadata with exact fallback.
-- [ ] Bind proof issuance and output-byte verification to a trusted persistent result store and independently trusted checker.
+- [ ] Bind proof issuance and output-byte verification to an authenticated, trusted persistent store and independently trusted checker.
 - [ ] Add signed provenance, durable invalidation, and adversarial full-recompute-oracle tests.
 
-**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. The process-local reference store is bounded by both entry count and output-byte budgets (16 MiB per result and 256 MiB total by default), and rejects writes at capacity without silent eviction. It remains non-durable and is not an authenticated trust anchor. The unkeyed proof digest is not a signature or formal proof; trusted persistent provenance and independent verification remain open.
+**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. Both process-local and SQLite-backed stores enforce entry and output-byte budgets (16 MiB per result and 256 MiB total by default), reject overwrites, and do not silently evict. SQLite provides durability and transactional consistency, not authentication: the database is not signed or encrypted and is not a trusted provenance anchor. The unkeyed proof digest is not a signature or formal proof; authenticated provenance and independent verification remain open.
 
 ## Phase 2 — Causal Data Fabric
 

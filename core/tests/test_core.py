@@ -1,5 +1,9 @@
+import json
+import sqlite3
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 
 from pacf_core import (
@@ -8,7 +12,7 @@ from pacf_core import (
     CorrectnessClass, CostEstimate, DataResidency, ExecutionCancelled,
     ExecutionContext, ExecutionDeadlineExceeded, InMemoryResultStore, InputVersion,
     NoFeasiblePlanError, NoTransferRouteError, ProofChecker, ResidentComputeCell,
-    ResourceBudget, ResultRecord, TransferLink, UnknownDataResidencyError,
+    ResourceBudget, ResultRecord, SQLiteResultStore, TransferLink, UnknownDataResidencyError,
     estimate_data_movement, select_resource, sha256_output_digest,
 )
 
@@ -161,6 +165,71 @@ class CNFTests(unittest.TestCase):
     def test_result_store_rejects_inconsistent_byte_limits(self):
         with self.assertRaises(ValueError):
             InMemoryResultStore(max_result_bytes=10, max_total_bytes=9)
+
+    def test_sqlite_store_persists_verified_result_across_reopen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            with SQLiteResultStore(database) as store:
+                store.put(self.result, self.output_bytes)
+                self.assertEqual(store.bytes_used, len(self.output_bytes))
+                self.assertEqual(len(store), 1)
+            with SQLiteResultStore(database) as reopened:
+                outcome = ComputationalNecessityField(self.checker).decide_from_store(
+                    self.contract,
+                    current_inputs=self.contract.inputs,
+                    result_id=self.result.result_id,
+                    proof=self.proof,
+                    result_store=reopened,
+                    now=30.0,
+                )
+                self.assertEqual(outcome.decision, CNFDecision.REUSE_VALID_RESULT)
+                self.assertEqual(outcome.output_bytes, self.output_bytes)
+
+    def test_sqlite_store_rejects_tampered_persisted_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            with SQLiteResultStore(database) as store:
+                store.put(self.result, self.output_bytes)
+            with sqlite3.connect(database) as connection:
+                connection.execute(
+                    "UPDATE pacf_result_store_records SET output_bytes = ?, output_size = ? WHERE result_id = ?",
+                    (sqlite3.Binary(b"tampered"), len(b"tampered"), self.result.result_id),
+                )
+            with SQLiteResultStore(database) as reopened:
+                self.assertIsNone(reopened.get(self.result.result_id))
+                outcome = ComputationalNecessityField(self.checker).decide_from_store(
+                    self.contract,
+                    current_inputs=self.contract.inputs,
+                    result_id=self.result.result_id,
+                    proof=self.proof,
+                    result_store=reopened,
+                    now=30.0,
+                )
+                self.assertEqual(outcome.decision, CNFDecision.EXECUTE_EXACT)
+
+    def test_sqlite_store_enforces_aggregate_capacity_transactionally(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            with SQLiteResultStore(
+                database, capacity=3, max_result_bytes=9, max_total_bytes=9
+            ) as store:
+                store.put(self.result, self.output_bytes)
+                other = replace(self.result, result_id="r-2")
+                with self.assertRaises(OverflowError):
+                    store.put(other, self.output_bytes)
+                self.assertEqual(len(store), 1)
+                self.assertEqual(store.bytes_used, len(self.output_bytes))
+
+    def test_sqlite_store_rejects_duplicate_ids_and_closed_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            store = SQLiteResultStore(database)
+            store.put(self.result, self.output_bytes)
+            with self.assertRaises(KeyError):
+                store.put(self.result, self.output_bytes)
+            store.close()
+            with self.assertRaises(RuntimeError):
+                store.get(self.result.result_id)
 
     def test_proof_checker_returns_false_for_corrupted_proof_object(self):
         corrupted = replace(self.proof)

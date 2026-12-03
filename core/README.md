@@ -14,6 +14,7 @@ core/
 │   ├── contracts.py   # 計算契約・入力バージョン・資源予算
 │   ├── execution.py   # EXACT基準経路・協調キャンセル・期限チェック・テレメトリ
 │   ├── cnf.py         # 保存出力照合・CNF再利用判定・proof整合性検査
+│   ├── stores.py      # SQLite永続Result Store参照実装
 │   ├── causal.py      # 因果DAG・版管理・再計算frontier
 │   ├── locality.py    # Resident Compute Cell・データ移動推定
 │   └── fabric.py      # 総コスト評価・同時実行枠・配置候補選択
@@ -59,9 +60,9 @@ Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来�
 
 `cnf.py`は既存結果を再利用できるか検査します。タスク意味、契約fingerprint、全入力バージョン、有効期限に加え、シリアライズ済み出力bytesのSHA-256ダイジェストをproof recordに結び付けます。
 
-再利用時には、**実際のserialized output bytesを渡し、そのダイジェストがResultRecordと一致すること**が必要です。メタデータだけを渡した再利用は拒否し、`EXECUTE_EXACT`へ戻します。`InMemoryResultStore`は件数上限に加え、1件あたり16 MiB・全体256 MiBの既定バイト上限、重複IDの拒否、保存時と読み出し時のダイジェスト照合を備える参照実装です。上限到達時は既存結果を自動削除せず、明示的に書き込みを拒否します。出力バイト列もCNFの成功結果に返すため、呼び出し側は検証した同じデータを使用できます。
+再利用時には、**実際のserialized output bytesを渡し、そのダイジェストがResultRecordと一致すること**が必要です。メタデータだけを渡した再利用は拒否し、`EXECUTE_EXACT`へ戻します。`InMemoryResultStore`は件数上限に加え、1件あたり16 MiB・全体256 MiBの既定バイト上限、重複IDの拒否、保存時と読み出し時のダイジェスト照合を備えます。`SQLiteResultStore`は標準ライブラリSQLiteを使い、トランザクションによる追記専用保存、件数・バイト上限、再起動後の読み出し、読み出し時の出力ダイジェスト検証を提供します。どちらも容量超過時に既存結果を自動削除しません。
 
-**このResult Storeはプロセス内メモリの参照実装であり、永続化・アクセス制御・署名・認証済みprovenanceを提供しません。** Proof digestもローカル整合性レコードであり、署名や形式証明ではありません。信頼できる永続ストアと独立したcheckerは未実装です。
+**SQLite永続化は信頼性の証明ではありません。** DBファイルは署名・暗号化・認証済みprovenanceを持たず、ホストのファイル権限やバックアップ管理も別途必要です。Proof digestもローカル整合性レコードであり、署名や形式証明ではありません。信頼されたchecker、署名付き来歴、独立した検証基盤は未実装です。
 
 ### Causal Data Fabric / Recompute Frontier
 
