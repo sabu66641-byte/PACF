@@ -1,0 +1,39 @@
+name: PACF Intelligence Foundation tests
+on:
+  pull_request:
+    branches: [main]
+    paths: ["intelligence/**", "interface/protocol/**", ".github/workflows/pacf-intelligence-tests.yml"]
+  push:
+    branches: [main]
+    paths: ["intelligence/**", "interface/protocol/**", ".github/workflows/pacf-intelligence-tests.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adaptive-core:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: intelligence
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install shared protocol
+        run: python -m pip install --no-deps -e ../interface/protocol
+      - name: Install package
+        run: python -m pip install --no-deps -e .
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run Intelligence Foundation regression tests
+        env:
+          PYTHONDEVMODE: "1"
+          PYTHONMALLOC: debug
+        run: python -X faulthandler -m unittest discover -s tests -v
+      - name: Compare sample efficiency and generalization
+        run: python benchmarks/benchmark_autonomy.py

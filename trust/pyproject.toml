@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pacf-security-core"
+version = "0.2.0"
+description = "Host-mediated request admission primitives for PACF's Security Core"
+requires-python = ">=3.11"
+dependencies = ["pacf-protocol>=0.1,<1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

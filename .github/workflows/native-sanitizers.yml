@@ -4,12 +4,12 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "runtime/native/**"
+      - "interface/runtime/native/**"
       - ".github/workflows/native-sanitizers.yml"
   push:
     branches: [main]
     paths:
-      - "runtime/native/**"
+      - "interface/runtime/native/**"
       - ".github/workflows/native-sanitizers.yml"
   workflow_dispatch:
 
@@ -26,14 +26,14 @@ jobs:
       - id: detect
         shell: bash
         run: |
-          if [[ -f runtime/native/CMakeLists.txt ]]; then
+          if [[ -f interface/runtime/native/CMakeLists.txt ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "Native CMake project found; ASan/UBSan and TSan jobs will run."
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             {
               echo "## Native sanitizers: pending"
-              echo "No runtime/native/CMakeLists.txt exists yet. Compute Core and Security Core reference packages are Python-only."
+              echo "No interface/runtime/native/CMakeLists.txt exists yet. Compute Core and Security Core reference packages are Python-only."
               echo "The sanitizer jobs will activate automatically when the native CMake project is added."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -54,11 +54,11 @@ jobs:
       - name: Configure ASan/UBSan
         if: matrix.sanitizer == 'address-undefined'
         run: |
-          cmake -S runtime/native -B build -G Ninja             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_C_COMPILER=clang             -DCMAKE_CXX_COMPILER=clang++             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g"             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake -S interface/runtime/native -B build -G Ninja             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_C_COMPILER=clang             -DCMAKE_CXX_COMPILER=clang++             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g"             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - name: Configure TSan
         if: matrix.sanitizer == 'thread'
         run: |
-          cmake -S runtime/native -B build -G Ninja             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_C_COMPILER=clang             -DCMAKE_CXX_COMPILER=clang++             -DCMAKE_C_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -O1 -g"             -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -O1 -g"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
+          cmake -S interface/runtime/native -B build -G Ninja             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_C_COMPILER=clang             -DCMAKE_CXX_COMPILER=clang++             -DCMAKE_C_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -O1 -g"             -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -O1 -g"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
       - name: Build all native test targets
         run: cmake --build build --parallel 2
       - name: Run native tests under sanitizer

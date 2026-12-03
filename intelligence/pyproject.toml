@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pacf-adaptive-intelligence"
+version = "0.2.0"
+description = "Constrained learning and recovery proposal foundations for PACF"
+requires-python = ">=3.11"
+dependencies = ["pacf-protocol>=0.1,<1"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

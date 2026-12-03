@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pacf-integration"
+version = "0.1.0"
+description = "Transport and host-adapter composition layer for PACF's three Cores"
+requires-python = ">=3.11"
+dependencies = [
+  "pacf-protocol>=0.1,<1",
+  "pacf-core>=0.5,<1",
+  "pacf-security-core>=0.2,<1",
+  "pacf-adaptive-intelligence>=0.2,<1",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

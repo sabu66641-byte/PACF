@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pacf.dev/schemas/protocol/1.0/pacf-protocol.schema.json",
+  "title": "PACF Inter-Core Protocol 1.0",
+  "description": "Language-neutral wire contract. Structural validation only; it does not authenticate senders or permission references.",
+  "type": "object",
+  "oneOf": [
+    {"properties": {"record_type": {"const": "permission_token_ref"}, "payload": {"$ref": "#/$defs/PermissionTokenRef"}}, "required": ["schema_version", "record_type", "payload"]},
+    {"properties": {"record_type": {"const": "command_request"}, "payload": {"$ref": "#/$defs/CommandRequest"}}, "required": ["schema_version", "record_type", "payload"]},
+    {"properties": {"record_type": {"const": "message_envelope"}, "payload": {"$ref": "#/$defs/MessageEnvelope"}}, "required": ["schema_version", "record_type", "payload"]},
+    {"properties": {"record_type": {"const": "execution_result"}, "payload": {"$ref": "#/$defs/ExecutionResult"}}, "required": ["schema_version", "record_type", "payload"]},
+    {"properties": {"record_type": {"const": "risk_assessment"}, "payload": {"$ref": "#/$defs/RiskAssessment"}}, "required": ["schema_version", "record_type", "payload"]},
+    {"properties": {"record_type": {"const": "telemetry_event"}, "payload": {"$ref": "#/$defs/TelemetryEvent"}}, "required": ["schema_version", "record_type", "payload"]}
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "record_type": {"type": "string"},
+    "payload": {"type": "object"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Token": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$"},
+    "Digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "NonNegativeNumber": {"type": "number", "minimum": 0},
+    "NullableNonNegativeNumber": {"type": ["number", "null"], "minimum": 0},
+    "NullableNonNegativeInteger": {"type": ["integer", "null"], "minimum": 0},
+    "PermissionTokenRef": {
+      "type": "object",
+      "properties": {
+        "token_id": {"$ref": "#/$defs/Token"},
+        "issuer": {"$ref": "#/$defs/Token"},
+        "subject_ref": {"$ref": "#/$defs/Token"},
+        "scopes": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/Token"}},
+        "resource_ref": {"$ref": "#/$defs/Token"},
+        "expires_at": {"$ref": "#/$defs/NonNegativeNumber"},
+        "signature_ref": {"$ref": "#/$defs/Token"}
+      },
+      "required": ["token_id", "issuer", "subject_ref", "scopes", "resource_ref", "expires_at", "signature_ref"],
+      "additionalProperties": false
+    },
+    "CommandRequest": {
+      "type": "object",
+      "properties": {
+        "operation_id": {"$ref": "#/$defs/Token"},
+        "resource_ref": {"$ref": "#/$defs/Token"},
+        "contract_fingerprint": {"$ref": "#/$defs/Digest"},
+        "input_digest": {"$ref": "#/$defs/Digest"},
+        "authorization": {"$ref": "#/$defs/PermissionTokenRef"}
+      },
+      "required": ["operation_id", "resource_ref", "contract_fingerprint", "input_digest", "authorization"],
+      "additionalProperties": false
+    },
+    "MessageEnvelope": {
+      "type": "object",
+      "properties": {
+        "message_id": {"$ref": "#/$defs/Token"},
+        "correlation_id": {"$ref": "#/$defs/Token"},
+        "source_core": {"enum": ["security_core", "compute_core", "adaptive_intelligence_core"]},
+        "message_type": {"enum": ["command_request", "authorization_decision", "execution_result", "telemetry_event", "risk_assessment", "recovery_proposal"]},
+        "schema_version": {"const": "1.0"},
+        "created_at": {"$ref": "#/$defs/NonNegativeNumber"},
+        "payload_digest": {"$ref": "#/$defs/Digest"}
+      },
+      "required": ["message_id", "correlation_id", "source_core", "message_type", "schema_version", "created_at", "payload_digest"],
+      "additionalProperties": false
+    },
+    "ExecutionResult": {
+      "type": "object",
+      "properties": {
+        "request_id": {"$ref": "#/$defs/Token"},
+        "contract_fingerprint": {"$ref": "#/$defs/Digest"},
+        "status": {"enum": ["accepted", "rejected", "completed", "failed", "cancelled", "review_required"]},
+        "output_digest": {"oneOf": [{"$ref": "#/$defs/Digest"}, {"type": "null"}]},
+        "elapsed_ms": {"$ref": "#/$defs/NonNegativeNumber"},
+        "reason_code": {"$ref": "#/$defs/Token"}
+      },
+      "required": ["request_id", "contract_fingerprint", "status", "output_digest", "elapsed_ms", "reason_code"],
+      "additionalProperties": false
+    },
+    "RiskAssessment": {
+      "type": "object",
+      "properties": {
+        "assessment_id": {"$ref": "#/$defs/Token"},
+        "source_model": {"$ref": "#/$defs/Token"},
+        "score": {"type": "number", "minimum": 0, "maximum": 1},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "assessed_at": {"$ref": "#/$defs/NonNegativeNumber"},
+        "expires_at": {"$ref": "#/$defs/NonNegativeNumber"},
+        "evidence_refs": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/Token"}}
+      },
+      "required": ["assessment_id", "source_model", "score", "confidence", "assessed_at", "expires_at", "evidence_refs"],
+      "additionalProperties": false
+    },
+    "TelemetryEvent": {
+      "type": "object",
+      "properties": {
+        "event_id": {"$ref": "#/$defs/Token"},
+        "correlation_id": {"$ref": "#/$defs/Token"},
+        "contract_fingerprint": {"$ref": "#/$defs/Digest"},
+        "occurred_at": {"$ref": "#/$defs/NonNegativeNumber"},
+        "resource_class": {"$ref": "#/$defs/Token"},
+        "outcome": {"$ref": "#/$defs/Token"},
+        "elapsed_ms": {"$ref": "#/$defs/NonNegativeNumber"},
+        "compute_ms": {"$ref": "#/$defs/NullableNonNegativeNumber"},
+        "transfer_bytes": {"$ref": "#/$defs/NullableNonNegativeInteger"},
+        "queue_wait_ms": {"$ref": "#/$defs/NullableNonNegativeNumber"},
+        "peak_memory_bytes": {"$ref": "#/$defs/NullableNonNegativeInteger"},
+        "energy_joules": {"$ref": "#/$defs/NullableNonNegativeNumber"},
+        "schema_version": {"const": "1.0"}
+      },
+      "required": ["event_id", "correlation_id", "contract_fingerprint", "occurred_at", "resource_class", "outcome", "elapsed_ms", "compute_ms", "transfer_bytes", "queue_wait_ms", "peak_memory_bytes", "energy_joules", "schema_version"],
+      "additionalProperties": false
+    }
+  }
+}
