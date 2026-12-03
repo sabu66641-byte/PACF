@@ -111,7 +111,7 @@ jobs:
         run: bandit -r src -ll -iii -f json -o bandit-report.json
       - name: Preserve report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bandit-report
           path: trust/python/pacf-guard/bandit-report.json
@@ -145,7 +145,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pacf-assurance"
           cyclonedx-py environment "$RUNNER_TEMP/pacf-runtime/bin/python"             --spec-version 1.6             --output-format JSON             --output-file "$RUNNER_TEMP/pacf-assurance/pacf-guard.cdx.json"             --output-reproducible
       - name: Upload SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pacf-guard-sbom
           path: ${{ runner.temp }}/pacf-assurance/pacf-guard.cdx.json
