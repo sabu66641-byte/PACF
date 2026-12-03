@@ -1,9 +1,13 @@
 # ADR 0003: Three Core Architecture with Adaptive Intelligence Core
 
-- **Status:** Accepted architectural direction; AIC reference foundation implemented
+- **Status:** Superseded by ADR 0006; retained as historical decision record
 - **Date:** 2026-12-03
 
-## Context
+## Supersession note
+
+The original three-Core grouping is no longer the repository's organizing architecture. ADR 0006 replaces it with four foundations—Compute, Intelligence, Trust, and Causal—plus the shared Interface & Integration Control layer. The correctness, authority, and deterministic-fallback constraints in this record remain in force; Auto Recovery is now owned by the Trust Foundation, while AIC remains advisory.
+
+## Original context
 
 PACF needs a clear separation between computation, trust enforcement, and system adaptation. Deep reinforcement learning and autonomous recovery are important parallel development areas, but neither may override correctness or host authority.
 

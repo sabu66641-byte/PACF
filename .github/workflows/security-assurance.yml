@@ -24,7 +24,7 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
     defaults:
       run:
-        working-directory: security/python/pacf-guard
+        working-directory: trust/python/pacf-guard
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -41,18 +41,18 @@ jobs:
         run: python -X faulthandler -m unittest discover -s tests -v
 
   security-core-reference:
-    name: Security Core reference tests
+    name: Trust Foundation reference tests
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: security
+        working-directory: trust
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: Install shared protocol
-        run: python -m pip install --no-deps -e ../protocol
+        run: python -m pip install --no-deps -e ../interface/protocol
       - name: Install Security Core reference package
         run: python -m pip install --no-deps -e .
       - name: Compile source and tests
@@ -64,18 +64,18 @@ jobs:
         run: python -X faulthandler -m unittest discover -s tests -v
 
   bandit-security-core:
-    name: Security Core Python security lint
+    name: Trust Foundation Python security lint
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: security
+        working-directory: trust
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: Install shared protocol
-        run: python -m pip install --no-deps -e ../protocol
+        run: python -m pip install --no-deps -e ../interface/protocol
       - name: Install pinned SAST tool
         run: python -m pip install bandit==1.9.4
       - name: Scan Security Core source
@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: security/python/pacf-guard
+        working-directory: trust/python/pacf-guard
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -114,7 +114,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bandit-report
-          path: security/python/pacf-guard/bandit-report.json
+          path: trust/python/pacf-guard/bandit-report.json
           if-no-files-found: ignore
 
   dependency-audit-and-sbom:
@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: security/python/pacf-guard
+        working-directory: trust/python/pacf-guard
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

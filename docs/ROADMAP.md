@@ -2,13 +2,15 @@
 
 A phase is complete only when its exit criteria are demonstrated by reproducible tests and measurements. Architecture documents are not implementation evidence.
 
-## Three Core ownership
+## Four foundation ownership
 
-- **Compute Core (primary):** Phases 0–8 own computation contracts, necessity, causal impact, locality, precision, temporal execution, and heterogeneous planning.
-- **Security Core (supporting trust foundation):** Phases 12–13 and controls across every phase own host-backed authority, integrity, provenance, assurance, and authorization of sensitive side effects.
-- **Adaptive Intelligence Core (AIC):** Phases 9–11 own health-informed adaptation, recovery coordination, and constrained reinforcement-learning integration. AIC proposes; it does not independently authorize or execute privileged actions.
+- **Compute Foundation (primary):** Phases 0–1 and 3–8 own computation contracts, CNF, locality, precision, temporal execution, and heterogeneous planning.
+- **Intelligence Foundation (AIC):** Phases 9 and 11 own bounded adaptation, evaluation, and constrained reinforcement-learning integration. AIC proposes; it does not independently authorize or execute actions.
+- **Trust Foundation (Security + Auto Recovery):** Phase 10, Phases 12–13, and controls across every phase own host-backed authority, integrity, provenance, assurance, recovery state transitions, and authorization of sensitive side effects.
+- **Causal Foundation:** Phase 2 owns Causal Data Fabric, dependency history, impact radius, and recompute-frontier semantics. Causal hypotheses remain distinct from proven dependencies.
+- **Common Interface & Integration Control:** shared Protocol, telemetry contracts, routing, and host adapters compose the four foundations without absorbing their ownership.
 
-## Cross-Core parallel foundation — Protocol, telemetry, and risk hook
+## Shared interface foundation — Protocol, telemetry, and risk hook
 
 - [x] Add a shared, versioned protocol package for commands, opaque host-issued permission references, authorization/result states, and risk assessments.
 - [x] Add bounded structured telemetry events and a process-local reference sink.
@@ -36,7 +38,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Define a host measurement-provider contract for compute/transfer/queue/memory/energy plus synchronization/contention/memory-pressure/planning and PACF active/idle overhead; unknown values stay `None`.
 - [x] Add a dependency-free benchmark harness that checks exact serialized output equality while recording first-call latency, median, p95, process CPU, and optional Python-allocation peak.
 - [x] Define the host execution adapter contract, including resource capabilities, isolation boundary, hard-cancel declaration, metrics, and concurrency.
-- [x] Add the reference three-Core composition and message-routing layer without adding a fourth Core.
+- [x] Add the reference four-foundation composition and message-routing layer behind the shared interface.
 - [ ] Implement production host/device providers for transfer, synchronization, contention, memory pressure, energy, and PACF active/idle overhead.
 - [ ] Implement process/native isolation adapters that can enforce cancellation of non-cooperative operations.
 - [ ] Run reproducible workload benchmarks on actual supported host/device backends and compare active/idle footprint.
@@ -56,7 +58,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 
 **Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. Both process-local and SQLite-backed stores enforce entry and output-byte budgets (16 MiB per result and 256 MiB total by default), reject overwrites, and do not silently evict. SQLite also caps serialized metadata at 1 MiB per result and 256 MiB in aggregate by default. SQLite provides durability and transactional consistency, not authentication: the database is not signed or encrypted and is not a trusted provenance anchor. The unkeyed proof digest is not a signature or formal proof; authenticated provenance and independent verification remain open.
 
-## Phase 2 — Causal Data Fabric
+## Phase 2 — Causal Foundation: Causal Data Fabric
 
 - [x] Implement a bounded prerequisite-to-dependent DAG representation and cycle rejection.
 - [x] Implement transitive impact-radius calculation.
@@ -119,7 +121,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Add EWMA/CUSUM/rolling median-MAD with calibrated thresholds and bounded overhead.
 - [ ] Keep anomaly scores out of authorization decisions; corroborate signals before recovery proposals.
 
-## Phase 10 — AIC-coordinated recovery and fault tolerance
+## Phase 10 — Trust-owned recovery with AIC advisory coordination
 
 - [x] Add an initial bounded recovery proposal state machine with staging, verification gates, manual hold, canary, and rollback states.
 - [ ] Define task-level RPO/RTO and redundancy contracts.
@@ -188,7 +190,7 @@ This extension is subordinate to the Compute Core objective and does not create 
 - [ ] Train offline/replay first; compare with deterministic and non-neural baselines.
 - [ ] Add shadow, bounded canary, rollback, and tests for drift, poisoning, reward hacking, and inference overhead.
 
-## Phase 12 — Optional Python defensive/research reference package
+## Phase 12 — Trust Foundation: optional Python defensive/research reference package
 
 - [x] Preserve the existing optional PACF Guard package and its bounded local-defense/research prototypes.
 - [x] Preserve its regression tests, fuzz targets, and Python CI.
@@ -197,7 +199,7 @@ This extension is subordinate to the Compute Core objective and does not create 
 
 **Current status:** experimental reference package; separate from the complete production Security Core.
 
-## Phase 13 — Security assurance and adversarial verification
+## Phase 13 — Trust Foundation: security assurance and adversarial verification
 
 - [x] Keep negative security regression tests and bounded Atheris fuzz targets.
 - [x] Keep CodeQL/Bandit, dependency audit, SBOM, reproducible build, checksum, and Sigstore workflow gates.

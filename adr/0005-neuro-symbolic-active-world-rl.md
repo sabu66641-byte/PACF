@@ -11,11 +11,11 @@ PACF's primary objective remains reducing unnecessary computation and data movem
 
 ## Decisions
 
-1. Establish Neuro-Symbolic Active World-RL as an optional research track inside AIC, not a fourth Core and not a replacement for Compute Core.
+1. Establish Neuro-Symbolic Active World-RL as an optional research track inside the Intelligence Foundation, not an additional foundation and not a replacement for the Compute Foundation.
 2. Require the complete decision-to-result measurement window to include AIC feature extraction, policy inference, world-model prediction, planning/search, verification, data movement, and execution overhead.
 3. Keep correctness, contract validity, dependency freshness, resource limits, identity, permissions, and publication conditions as hard gates outside reward functions.
 4. Treat world-model outputs as predictions, counterfactuals as simulations, and LLM-generated causal explanations as hypotheses. None may satisfy CNF proof obligations or independently authorize an action.
-5. Admit only finite candidate actions already approved by Compute Core and Security Core. Begin with bounded top-K evaluation; add MCTS only when measured net value justifies the search overhead.
+5. Admit only finite candidate actions already approved by Compute Foundation and Trust Foundation. Begin with bounded top-K evaluation; add MCTS only when measured net value justifies the search overhead.
 6. Use task utility and intrinsic learning progress/information gain as separately recorded signals. Do not use raw prediction error alone as curiosity reward, and do not abolish the task objective.
 7. Keep elapsed time, CPU, transfer bytes, peak memory, and energy as separate measured objective dimensions initially. Introduce scalar reward weights only through an explicit, versioned, empirically calibrated profile.
 8. Keep unknown telemetry unknown. Do not replace missing measurements with zero.

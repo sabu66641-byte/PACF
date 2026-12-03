@@ -1,95 +1,132 @@
-# PACF Architecture — Three Core Model
+# PACF Architecture — Four Foundations and Shared Interface
 
-PACF has three independent core responsibilities with an explicit priority hierarchy:
+PACF Core follows the exact hierarchy used in the repository README and architecture map:
 
-1. **Compute Core — primary purpose:** eliminate unnecessary work, minimize data movement, and execute necessary computation under correctness, precision, time, and resource contracts.
-2. **Security Core — indispensable trust foundation:** validate host-backed authority, protect boundaries and results, and retain independent control over security-sensitive operations.
-3. **Adaptive Intelligence Core (AIC) — adaptation and recovery:** improve computational decisions through constrained learning and coordinate verifiable, reversible recovery proposals.
+1. **Compute Foundation — 計算基盤:** Compute Core / CNF / Stationary Data Architecture.
+2. **Intelligence Foundation — 知能基盤:** Adaptive Intelligence Core (AIC) / World Model / Deep RL.
+3. **Trust Foundation — 信頼性基盤:** Security / Auto Recovery.
+4. **Causal Foundation — 因果基盤:** Causal Data Fabric / Causal Inference.
+5. **Common Interface & Integration Control — 共通インターフェース・統合制御:** shared Protocol and Integration Layer.
+
+The fifth item is the common integration boundary, not an additional foundation.
 
 ```text
-                  Application / Workload
-                           |
-                           v
-       +------------------------------------------+
-       | SECURITY CORE                            |
-       | request / authority / boundary checks    |
-       +--------------------+---------------------+
+                         PACF Core
                             |
-             +--------------+---------------+
-             |                              |
-             v                              v
-+---------------------------+   +---------------------------+
-| COMPUTE CORE (PRIMARY)    |<->| ADAPTIVE INTELLIGENCE CORE|
-| contract -> CNF -> causal |   | policy / replay / recovery|
-| placement -> execute      |   | proposal / evaluation      |
-| verify -> publish         |   | no direct trust authority |
-+-------------+-------------+   +-------------+-------------+
-              |                               |
-              +---------------+---------------+
-                              v
-       +------------------------------------------+
-       | SECURITY CORE + TRUSTED HOST ADAPTERS    |
-       | independent validation / fencing / audit|
-       +--------------------+---------------------+
+      +---------------------+---------------------+
+      |                     |                     |
+      v                     v                     v
++---------------+   +----------------+   +----------------+
+| COMPUTE       |   | INTELLIGENCE    |   | TRUST          |
+| FOUNDATION    |   | FOUNDATION      |   | FOUNDATION     |
+| Compute Core  |   | AIC / World     |   | Security       |
+| CNF           |   | Model / DRL     |   | Auto Recovery  |
+| Data Arch.    |   |                |   |                |
++---------------+   +----------------+   +----------------+
+                            |
                             v
-                    Host OS / Runtime
+                   +----------------+
+                   | CAUSAL         |
+                   | FOUNDATION     |
+                   | Causal Data    |
+                   | Fabric /       |
+                   | Inference      |
+                   +----------------+
+                            |
+                            v
+       +----------------------------------------------+
+       | COMMON INTERFACE & INTEGRATION CONTROL       |
+       | versioned Protocol / routing / host adapters |
+       +----------------------------------------------+
+                            |
+                            v
+                   Host OS / Runtime
 ```
 
-The diagram is a logical relationship, not a claim that every adapter or distributed execution path exists. Security Core remains an independent cross-cutting authority boundary; AIC cannot grant permissions, weaken correctness, issue trusted recovery credentials, or directly promote artifacts.
+The text diagram is a responsibility map, not a mandatory runtime call sequence. The common interface is the shared boundary for cross-foundation communication; it does not collapse the independent foundations into one package.
 
-## Shared inter-Core protocol
+## Foundation ownership
 
-`protocol/` は3つのCoreが共有するバージョン付きスキーマです。Command、host-issued permission-token reference、authorization/result status、risk assessment、telemetry eventを定義します。トークン参照にbearer secretを埋め込まず、権限の発行・署名検証はSecurity Coreとtrusted host adapterの責務です。
+### 1. Compute Foundation
 
-CCは構造化TelemetryEventを発行し、AICはそのイベントから限定された数値特徴を作成します。SCはRiskScorer pluginからスコアを受け取れますが、AICのスコアは権限を付与せず、確定的な認可ルールを上書きしません。高リスク・期限切れ・信頼できない評価は実行許可ではなくreview holdへ送ります。
+Owns computation contracts, correctness classes, resource budgets, CNF and verified result reuse, stationary data/locality descriptors, resource placement, baseline execution, measurements, and benchmarks.
 
+The deterministic exact path remains authoritative. A computation may be eliminated only when the relevant contract and proof checks permit reuse. AIC predictions, Causal Inference hypotheses, and heuristic scores cannot satisfy CNF proof obligations.
 
-## Integration Layer and dependency direction
+Implementation: compute/ (Python package import name: pacf_core).
 
-`integration/` is a thin composition package, not a fourth Core. The dependency graph is intentionally one-way:
+### 2. Intelligence Foundation
+
+AIC owns constrained observations, finite planner actions, independent policy shielding, experience replay, exact-result evaluation, bounded offline datasets, and future World Model / DRL integrations.
+
+AIC is advisory. It cannot grant permissions, change correctness contracts, create eligible resources, alter the trust root, or directly execute privileged actions. Training, world-model prediction, MCTS, LLM reasoning, and autonomous curriculum are introduced only after their compute and memory overhead is shown to have positive net value.
+
+Implementation: intelligence/ (Python package import name: pacf_adaptive).
+
+### 3. Trust Foundation
+
+Owns request admission, host-backed identity and permission verification contracts, risk gates, security policies, audit boundaries, and Auto Recovery orchestration.
+
+RecoveryCoordinator emits bounded proposals and state transitions only. Fencing, restoring files, restarting services, artifact promotion, and other side effects require an independent trusted host adapter, fresh authorization, and artifact verification. AIC can provide evidence or advisory signals but cannot authorize recovery.
+
+Implementation: trust/ (Python package import name: pacf_security; optional defensive research package remains separately scoped under trust/python/pacf-guard).
+
+### 4. Causal Foundation
+
+Owns the Causal Data Fabric: bounded dependency DAGs, versioned change events, transitive impact radius, and topological recompute frontiers. It is separated from Compute Core so that causal structure has one clear owner.
+
+Causal Inference, intervention selection, and counterfactual causal validation are research extensions unless their implementations and tests exist. LLM explanations and observational correlations remain hypotheses. Unknown or stale dependency history requires conservative full recomputation.
+
+Implementation: causal/ (Python package import name: pacf_causal).
+
+## Common Interface & Integration Control
+
+interface/ contains:
+
+- protocol/: versioned wire records, schema, negotiation, conformance vectors, and telemetry contracts. Protocol is a shared leaf dependency.
+- integration/: composition, synchronous routing, host adapter contracts, and telemetry fan-out. It may depend on all four foundations; foundations must not import Integration.
+- runtime/native/: native boundary and sanitizer requirements for future host/runtime adapters.
+
+The v1.0 protocol's existing CoreId values are wire-level compatibility identifiers. They do not dictate repository directory names or redefine the four-foundation ownership map.
+
+## Dependency direction
 
 ```text
-                 PACF Integration Layer
-           /             |             \
-       Protocol         CC             SC
-          |                              |
-          +------------------------------+
-                         |
-                         AIC
+                     interface/protocol
+                      (shared leaf)
+           +-----------+-----------+-----------+
+           |           |           |           |
+           v           v           v           v
+        compute   intelligence    trust      causal
+
+       interface/integration imports the public contracts
+       and injected adapters needed to compose the foundations.
+       No foundation imports another foundation's private package.
+       No foundation imports interface/integration.
 ```
 
-Protocol is the shared leaf dependency; CC, SC, and AIC depend on Protocol; Integration depends on those packages and owns composition. No Core imports Integration, and no Core imports another Core's implementation package. Cross-Core interaction uses Protocol records and injected adapter interfaces.
+Integration is deliberately thin. It owns composition, not business rules, computation policy, trust authority, causal truth, or the learning objective.
 
-- `InProcessCoreBus` encodes and decodes every record through the shared wire codec, applies a strict message-size limit, and dispatches synchronously without a background queue.
-- `PACFRuntime` enforces SC admission before calling a host execution adapter. The adapter must advertise the authorized resource; the runtime rejects a mismatch before execution.
-- `HostExecutionAdapter` exposes API version, resources, isolation boundary, cancellation capability, metrics, and concurrency as an explicit contract. The included Python baseline adapter is in-process and does **not** offer hard cancellation.
-- `FanoutTelemetrySink` can persist CC metrics and route the same event to an AIC endpoint. AIC produces an advisory planner decision; it does not execute or authorize the next action.
+## End-to-end control boundaries
 
-The source label on an in-process message is routing metadata, not authenticated caller identity. A production transport must add host-bound authentication, replay protection, back-pressure, durable delivery, and independent authorization. The composition package provides no remote network service or physical device backend.
+1. An application request reaches the host boundary and Trust Foundation admission.
+2. Compute Foundation validates the computation contract and determines the deterministic baseline and CNF obligations.
+3. Causal Foundation supplies validated dependency impact information where required; unknown history forces conservative handling.
+4. Intelligence Foundation may propose an action only within the already admitted finite candidate set.
+5. The independent deterministic safety and correctness gates validate the proposed plan.
+6. Compute Foundation executes and verifies the result.
+7. Trust Foundation and the host independently validate result integrity, provenance, publication, and any recovery side effects.
+8. Measurements flow through the shared interface to bounded evaluation and future offline learning.
 
-## Core contracts
+## Non-negotiable invariants
 
-- **Compute Core:** owns computation contracts, CNF, causal dependency analysis, placement, precision, execution, and result correctness.
-- **Security Core:** owns host-backed identity/capability validation, security policy, trusted provenance, fencing authority, and audit guarantees.
-- **AIC:** owns policy interfaces, bounded learning data, candidate-plan evaluation, anomaly-informed recommendations, and recovery state-machine proposals. Side effects require separately authorized host/Security Core adapters.
+- Computation optimization is PACF's primary objective; security is an indispensable independent foundation.
+- Correctness, authority, ownership, freshness, and resource limits are hard constraints, never reward weights.
+- AI models and generated text are untrusted inputs, including internally hosted models.
+- Causal explanations are hypotheses until independently tested.
+- Unknown or stale dependency state falls back conservatively.
+- Deterministic baseline, exact fallback, and rollback remain available.
+- Host OS/runtime retains final authority for process identity, memory isolation, permissions, privileged operations, and device access.
+- Measure PACF active and idle overhead; optimization is accepted only when net benefit is demonstrated.
 
-## Data and control flow
-
-1. Security Core validates the request boundary and host-derived authority.
-2. Compute Core evaluates the computation contract and produces a deterministic baseline plan.
-3. AIC may propose a finite, schema-validated alternative using bounded observations.
-4. An independent deterministic shield rejects actions outside the already-authorized, contract-valid action set.
-5. Compute Core validates and executes the selected plan; CNF proof obligations and exact fallback remain authoritative.
-6. Results pass independent integrity, freshness, provenance, and publication checks.
-7. AIC may propose recovery transitions after corroborated health events; Security Core/host adapters independently authorize and perform each side effect.
-
-## Non-negotiable boundaries
-
-- Correctness, authorization, ownership, and freshness are hard constraints, never reward weights.
-- AIC policy output is untrusted input, including output from an internally hosted model.
-- Statistical anomaly scores alone cannot authorize fencing, destructive actions, or promotion.
-- Recovery artifacts require independently trusted provenance, integrity, compatibility, and freshness checks.
-- A deterministic baseline and rollback path remain available.
-- The host OS/runtime retains final authority for process identity, memory isolation, permissions, privileged operations, and device access.
-
-See [Compute Core](../core/README.md), [Security Core](../security/README.md), and [Adaptive Intelligence Core](../adaptive/README.md) for implementation boundaries.
+See the individual foundation READMEs and docs/ROADMAP.md for implementation status and exit evidence.

@@ -1,0 +1,60 @@
+name: PACF Four-foundation integration tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "interface/integration/**"
+      - "interface/protocol/**"
+      - "compute/**"
+      - "trust/**"
+      - "intelligence/**"
+      - ".github/workflows/pacf-interface-integration-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "interface/integration/**"
+      - "interface/protocol/**"
+      - "compute/**"
+      - "trust/**"
+      - "intelligence/**"
+      - ".github/workflows/pacf-interface-integration-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: interface/integration
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install shared protocol
+        run: python -m pip install --no-deps -e ../protocol
+      - name: Install Compute Core
+        run: python -m pip install --no-deps -e ../../compute
+      - name: Install Security Core
+        run: python -m pip install --no-deps -e ../../trust
+      - name: Install Adaptive Intelligence Core
+        run: python -m pip install --no-deps -e ../../intelligence
+      - name: Install Causal Foundation
+        run: python -m pip install --no-deps -e ../../causal
+      - name: Install integration package
+        run: python -m pip install --no-deps -e .
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run four-foundation integration regression tests
+        env:
+          PYTHONDEVMODE: "1"
+          PYTHONMALLOC: debug
+        run: python -X faulthandler -m unittest discover -s tests -v
