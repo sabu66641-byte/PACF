@@ -12,6 +12,7 @@ from .contracts import InputVersion
 
 _MAX_RESULT_BYTES = 1024 * 1024 * 1024
 _MAX_TOTAL_BYTES = 4 * 1024 * 1024 * 1024
+_MAX_RECORD_METADATA_BYTES = 1024 * 1024
 _RECORD_KEYS = {
     "result_id", "task_id", "semantic_version", "contract_fingerprint",
     "inputs", "produced_at", "valid_until", "output_digest",
@@ -167,6 +168,8 @@ class SQLiteResultStore:
             raise ValueError("result exceeds the per-record byte limit")
         stored = StoredResult(record, output_bytes)
         record_json = _record_to_json(stored.record)
+        if len(record_json.encode("utf-8")) > _MAX_RECORD_METADATA_BYTES:
+            raise ValueError("result metadata exceeds the 1 MiB metadata limit")
 
         with self._lock:
             self._ensure_open()
@@ -206,7 +209,7 @@ class SQLiteResultStore:
             self._ensure_open()
             row = self._connection.execute(
                 """
-                SELECT record_json, output_bytes, output_size
+                SELECT record_json, output_bytes, output_size, length(record_json)
                 FROM pacf_result_store_records
                 WHERE result_id = ?
                 """,
@@ -214,8 +217,10 @@ class SQLiteResultStore:
             ).fetchone()
         if row is None:
             return None
-        record_json, output_bytes, output_size = row
+        record_json, output_bytes, output_size, metadata_size = row
         try:
+            if type(metadata_size) is not int or metadata_size > _MAX_RECORD_METADATA_BYTES:
+                return None
             if not isinstance(record_json, str) or not isinstance(output_bytes, bytes):
                 return None
             if type(output_size) is not int or output_size != len(output_bytes):

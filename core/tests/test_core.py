@@ -231,6 +231,19 @@ class CNFTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 store.get(self.result.result_id)
 
+    def test_sqlite_store_fails_closed_on_malformed_persisted_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            with SQLiteResultStore(database) as store:
+                store.put(self.result, self.output_bytes)
+            with sqlite3.connect(database) as connection:
+                connection.execute(
+                    "UPDATE pacf_result_store_records SET record_json = ? WHERE result_id = ?",
+                    ('{"unexpected": true}', self.result.result_id),
+                )
+            with SQLiteResultStore(database) as reopened:
+                self.assertIsNone(reopened.get(self.result.result_id))
+
     def test_proof_checker_returns_false_for_corrupted_proof_object(self):
         corrupted = replace(self.proof)
         object.__setattr__(corrupted, "proof_digest", 123)

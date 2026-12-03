@@ -30,4 +30,4 @@ __all__ = [
     "TelemetrySink", "TransferLink", "UnknownDataResidencyError",
     "estimate_data_movement", "select_resource", "sha256_output_digest",
 ]
-__version__ = "0.4.0"
+__version__ = "0.5.0"
