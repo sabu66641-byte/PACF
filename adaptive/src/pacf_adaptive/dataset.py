@@ -7,9 +7,9 @@ import json
 import re
 
 from .evaluation import EvaluationStatus, PlanRunMetrics, evaluate_candidate
+from .planning import ActionKind, PlannerAction
 
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
-_ACTION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$")
 _SCHEMA_VERSION = 1
 _METRIC_FIELDS = {
     "contract_fingerprint", "workload_fingerprint", "plan_id", "output_digest",
@@ -43,6 +43,20 @@ def _metrics_payload(metrics: PlanRunMetrics) -> dict[str, object]:
     }
 
 
+def _action_payload(action: PlannerAction) -> dict[str, object]:
+    return {"kind": action.kind.value, "resource_id": action.resource_id}
+
+
+def _action_from_payload(payload: object) -> PlannerAction:
+    if not isinstance(payload, dict) or set(payload) != {"kind", "resource_id"}:
+        raise ValueError("dataset action has missing or unsupported fields")
+    try:
+        kind = ActionKind(payload["kind"])
+    except (ValueError, TypeError) as exc:
+        raise ValueError("dataset action kind is not in the finite planner action schema") from exc
+    return PlannerAction(kind, resource_id=payload["resource_id"])
+
+
 def _metrics_from_payload(payload: object) -> PlanRunMetrics:
     if not isinstance(payload, dict) or set(payload) != _METRIC_FIELDS:
         raise ValueError("dataset metrics have missing or unsupported fields")
@@ -58,7 +72,7 @@ class OfflineSample:
     """
 
     workload_group_fingerprint: str
-    action_id: str
+    action: PlannerAction
     compute_core_gate_passed: bool
     baseline: PlanRunMetrics
     candidate: PlanRunMetrics
@@ -71,8 +85,8 @@ class OfflineSample:
             self.workload_group_fingerprint
         ):
             raise ValueError("workload_group_fingerprint must be a SHA-256 hex digest")
-        if not isinstance(self.action_id, str) or not _ACTION_ID.fullmatch(self.action_id):
-            raise ValueError("action_id must be a bounded identifier")
+        if not isinstance(self.action, PlannerAction):
+            raise TypeError("action must be a PlannerAction from the finite action schema")
         if type(self.compute_core_gate_passed) is not bool:
             raise TypeError("compute_core_gate_passed must be bool")
         if not self.compute_core_gate_passed:
@@ -92,7 +106,7 @@ class OfflineSample:
         return {
             "schema_version": self.schema_version,
             "workload_group_fingerprint": self.workload_group_fingerprint,
-            "action_id": self.action_id,
+            "action": _action_payload(self.action),
             "compute_core_gate_passed": self.compute_core_gate_passed,
             "baseline": _metrics_payload(self.baseline),
             "candidate": _metrics_payload(self.candidate),
@@ -116,7 +130,7 @@ class OfflineSample:
         except (json.JSONDecodeError, TypeError) as exc:
             raise ValueError("invalid dataset JSON record") from exc
         expected = {
-            "schema_version", "workload_group_fingerprint", "action_id",
+            "schema_version", "workload_group_fingerprint", "action",
             "compute_core_gate_passed", "baseline", "candidate", "sample_id",
         }
         if not isinstance(raw, dict) or set(raw) != expected:
@@ -127,7 +141,7 @@ class OfflineSample:
         sample = cls(
             schema_version=raw["schema_version"],
             workload_group_fingerprint=raw["workload_group_fingerprint"],
-            action_id=raw["action_id"],
+            action=_action_from_payload(raw["action"]),
             compute_core_gate_passed=raw["compute_core_gate_passed"],
             baseline=_metrics_from_payload(raw["baseline"]),
             candidate=_metrics_from_payload(raw["candidate"]),

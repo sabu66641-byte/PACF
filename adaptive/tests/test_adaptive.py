@@ -268,7 +268,7 @@ class OfflineDatasetTests(unittest.TestCase):
         )
         return OfflineSample(
             workload_group_fingerprint=family or (format(index + 1, "064x")),
-            action_id="action-" + str(index),
+            action=PlannerAction(ActionKind.SELECT_RESOURCE, "gpu-" + str(index % 2)),
             compute_core_gate_passed=True,
             baseline=baseline,
             candidate=candidate,
@@ -280,6 +280,19 @@ class OfflineDatasetTests(unittest.TestCase):
         self.assertEqual(restored, sample)
         self.assertEqual(restored.sample_id, sample.sample_id)
 
+    def test_sample_rejects_unknown_action_schema(self):
+        import json
+        record = json.loads(self._sample().to_json())
+        record["action"]["kind"] = "run-arbitrary-command"
+        # Recompute the outer record digest so schema validation, not the hash, rejects it.
+        record.pop("sample_id")
+        payload = dict(record)
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        import hashlib
+        record["sample_id"] = hashlib.sha256(canonical).hexdigest()
+        with self.assertRaises(ValueError):
+            OfflineSample.from_json(json.dumps(record, sort_keys=True, separators=(",", ":")))
+
     def test_sample_rejects_incorrect_result(self):
         with self.assertRaises(ValueError):
             self._sample(output="d" * 64)
@@ -289,7 +302,7 @@ class OfflineDatasetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             OfflineSample(
                 workload_group_fingerprint=sample.workload_group_fingerprint,
-                action_id="action-unchecked",
+                action=PlannerAction(ActionKind.SELECT_RESOURCE, "gpu-0"),
                 compute_core_gate_passed=False,
                 baseline=sample.baseline,
                 candidate=sample.candidate,
