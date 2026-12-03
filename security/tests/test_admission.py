@@ -1,7 +1,7 @@
 import unittest
 from pacf_security import (
-    AdmissionController, CapabilityGrant, HostCallerContext, RequestEnvelope,
-    RiskReviewRequired, StaticSafeRiskScorer,
+    AdmissionController, CapabilityGrant, HostCallerContext, HostPermissionVerifier,
+    RequestEnvelope, RiskReviewRequired, StaticSafeRiskScorer,
 )
 from pacf_protocol import RiskAssessment
 
@@ -50,6 +50,81 @@ class AdmissionTests(unittest.TestCase):
     def test_payload_over_limit_is_rejected(self):
         payload={"request_id":"r","operation_id":"x","target_resource_ref":"y","payload_size":11,"payload_schema":"v1"}
         with self.assertRaises(ValueError): RequestEnvelope.from_mapping(payload,max_payload_size=10)
+
+    def test_permission_token_uses_host_verifier_and_exact_scope(self):
+        from pacf_protocol import PermissionTokenRef
+
+        token = PermissionTokenRef(
+            "token-1", "host-issuer", "process:3", ("compute.read",),
+            "buffer:7", 100.0, "sig-ref:1",
+        )
+        calls = []
+
+        class Verifier:
+            def verify(self, received, caller, envelope, *, now):
+                calls.append((received, caller, envelope, now))
+                return True
+
+        result = AdmissionController().admit_with_token(
+            self.envelope, token, self.provider, Verifier(), now=50.0
+        )
+        self.assertEqual(result.principal_id, "process:3")
+        self.assertEqual(calls[0][0], token)
+
+    def test_permission_token_scope_expiry_subject_and_signature_fail_closed(self):
+        from pacf_protocol import PermissionTokenRef
+
+        class Verifier:
+            def __init__(self, result=True):
+                self.result = result
+            def verify(self, token, caller, envelope, *, now):
+                return self.result
+
+        def token(**changes):
+            values = dict(
+                token_id="token-1", issuer="host-issuer", subject_ref="process:3",
+                scopes=("compute.read",), resource_ref="buffer:7",
+                expires_at=100.0, signature_ref="sig-ref:1",
+            )
+            values.update(changes)
+            return PermissionTokenRef(**values)
+
+        controller = AdmissionController()
+        with self.assertRaises(PermissionError):
+            controller.admit_with_token(
+                self.envelope, token(scopes=("compute.write",)),
+                self.provider, Verifier(), now=50.0
+            )
+        with self.assertRaises(PermissionError):
+            controller.admit_with_token(
+                self.envelope, token(expires_at=40.0),
+                self.provider, Verifier(), now=50.0
+            )
+        with self.assertRaises(PermissionError):
+            controller.admit_with_token(
+                self.envelope, token(subject_ref="other-principal"),
+                self.provider, Verifier(), now=50.0
+            )
+        with self.assertRaises(PermissionError):
+            controller.admit_with_token(
+                self.envelope, token(), self.provider, Verifier(False), now=50.0
+            )
+
+    def test_permission_verifier_exception_fails_closed(self):
+        from pacf_protocol import PermissionTokenRef
+
+        class BrokenVerifier:
+            def verify(self, token, caller, envelope, *, now):
+                raise RuntimeError("host key service unavailable")
+
+        token = PermissionTokenRef(
+            "token-1", "host-issuer", "process:3", ("compute.read",),
+            "buffer:7", 100.0, "sig-ref:1",
+        )
+        with self.assertRaises(PermissionError):
+            AdmissionController().admit_with_token(
+                self.envelope, token, self.provider, BrokenVerifier(), now=50.0
+            )
 
     def test_static_safe_placeholder_preserves_compatibility(self):
         result=AdmissionController(risk_scorer=StaticSafeRiskScorer()).admit(self.envelope,self.provider,now=50.0)

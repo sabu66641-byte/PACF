@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import math
 from typing import Protocol
 
-from pacf_protocol import RiskAssessment
+from pacf_protocol import PermissionTokenRef, RiskAssessment
 from .risk import RiskScorer, RiskSignalGate, RiskReviewRequired, RiskDisposition, StaticSafeRiskScorer
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +68,24 @@ class HostIdentityProvider(Protocol):
     """Trusted platform adapter; implementation must bind evidence to real caller."""
     def resolve_caller(self,request_id:str)->HostCallerContext: ...
 
+
+class HostPermissionVerifier(Protocol):
+    """Host trust adapter for opaque signed permission-token references.
+
+    Implementations must validate issuer trust, signature, audience, revocation,
+    caller/session binding, and token freshness using host-held trust material.
+    The PACF package deliberately stores no verification keys or bearer secrets.
+    """
+    def verify(
+        self,
+        token: PermissionTokenRef,
+        caller: HostCallerContext,
+        envelope: RequestEnvelope,
+        *,
+        now: float,
+    ) -> bool: ...
+
+
 @dataclass(frozen=True, slots=True)
 class AdmittedRequest:
     envelope: RequestEnvelope
@@ -110,7 +128,61 @@ class AdmissionController:
         )
         if not permitted:
             raise PermissionError("host-issued capability does not cover this operation and resource")
+        return self._admit_after_authority(envelope, context, now=now)
 
+    def admit_with_token(
+        self,
+        envelope: RequestEnvelope,
+        token: PermissionTokenRef,
+        identity_provider: HostIdentityProvider,
+        verifier: HostPermissionVerifier,
+        *,
+        now: float,
+    ) -> AdmittedRequest:
+        """Admit using a host-verified opaque token reference instead of an in-memory grant."""
+        if not isinstance(envelope, RequestEnvelope):
+            raise TypeError("envelope must be a validated RequestEnvelope")
+        if not isinstance(token, PermissionTokenRef):
+            raise TypeError("token must be a PermissionTokenRef")
+        if not callable(getattr(identity_provider, "resolve_caller", None)):
+            raise TypeError("identity_provider must implement resolve_caller")
+        if not callable(getattr(verifier, "verify", None)):
+            raise TypeError("verifier must implement verify(token, caller, envelope, now=...)")
+        if type(now) not in (int, float) or not math.isfinite(now):
+            raise ValueError("now must be finite")
+
+        context = identity_provider.resolve_caller(envelope.request_id)
+        self._validate_caller_context(context)
+        if token.subject_ref != context.principal_id:
+            raise PermissionError("permission token subject does not match the host caller")
+        if envelope.operation_id not in token.scopes:
+            raise PermissionError("permission token does not cover the requested operation")
+        if token.resource_ref != envelope.target_resource_ref:
+            raise PermissionError("permission token does not cover the requested resource")
+        if now > token.expires_at:
+            raise PermissionError("permission token is expired")
+        try:
+            verified = verifier.verify(token, context, envelope, now=now)
+        except Exception as exc:
+            raise PermissionError("host permission verification failed") from exc
+        if verified is not True:
+            raise PermissionError("host permission verifier rejected the token")
+        return self._admit_after_authority(envelope, context, now=now)
+
+    @staticmethod
+    def _validate_caller_context(context: object) -> None:
+        if not isinstance(context, HostCallerContext):
+            raise PermissionError("host identity provider returned invalid authority evidence")
+        if (
+            not isinstance(context.principal_id, str) or not context.principal_id
+            or not isinstance(context.session_id, str) or not context.session_id
+            or not isinstance(context.grants, tuple)
+        ):
+            raise PermissionError("host identity evidence is incomplete or malformed")
+
+    def _admit_after_authority(
+        self, envelope: RequestEnvelope, context: HostCallerContext, *, now: float
+    ) -> AdmittedRequest:
         # AIC cannot grant or expand permission: it is consulted only after hard auth passes.
         try:
             assessment = self.risk_scorer.assess(envelope, now=now)
@@ -118,5 +190,7 @@ class AdmissionController:
             raise RiskReviewRequired("risk service unavailable; request held for review") from exc
         if self.risk_gate.evaluate(assessment, now=now) is RiskDisposition.REVIEW:
             raise RiskReviewRequired("AIC risk signal requires review; no execution is authorized")
-        return AdmittedRequest(envelope,context.principal_id,context.session_id,
-                               envelope.operation_id,envelope.target_resource_ref,assessment)
+        return AdmittedRequest(
+            envelope, context.principal_id, context.session_id,
+            envelope.operation_id, envelope.target_resource_ref, assessment,
+        )
