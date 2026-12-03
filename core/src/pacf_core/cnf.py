@@ -1,4 +1,4 @@
-"""Conservative Computation Necessity Field (CNF) reference implementation."""
+"""Conservative Computation Necessity Field (CNF) and verified result reuse."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,6 +7,8 @@ import hashlib
 import json
 import math
 import re
+from threading import RLock
+from typing import Protocol
 
 from .contracts import ComputationContract, InputVersion
 
@@ -39,12 +41,14 @@ class ResultRecord:
     output_digest: str | None = None
 
     def __post_init__(self) -> None:
-        for name in ("result_id", "task_id", "semantic_version", "contract_fingerprint"):
+        for name in ("result_id", "task_id", "semantic_version"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value or len(value) > 160:
                 raise ValueError(f"{name} must be a bounded non-empty string")
             if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
                 raise ValueError(f"{name} cannot contain control characters")
+        if not isinstance(self.contract_fingerprint, str) or not _DIGEST_RE.fullmatch(self.contract_fingerprint):
+            raise ValueError("contract_fingerprint must be a lowercase SHA-256 hex digest")
         if type(self.produced_at) not in (int, float) or not math.isfinite(self.produced_at):
             raise ValueError("produced_at must be finite")
         if self.valid_until is not None and (
@@ -59,8 +63,65 @@ class ResultRecord:
             raise ValueError("result inputs must be sorted")
         if len({item.input_id for item in self.inputs}) != len(self.inputs):
             raise ValueError("result inputs cannot contain duplicate identities")
-        if self.output_digest is not None and not _DIGEST_RE.fullmatch(self.output_digest):
+        if self.output_digest is not None and (
+            not isinstance(self.output_digest, str) or not _DIGEST_RE.fullmatch(self.output_digest)
+        ):
             raise ValueError("output_digest must be a lowercase SHA-256 hex digest")
+
+
+@dataclass(frozen=True, slots=True)
+class StoredResult:
+    """Immutable result bytes paired with metadata whose digest must match those bytes."""
+    record: ResultRecord
+    output_bytes: bytes
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.record, ResultRecord):
+            raise TypeError("record must be a ResultRecord")
+        if not isinstance(self.output_bytes, bytes):
+            raise TypeError("output_bytes must be bytes")
+        if self.record.output_digest is None or sha256_output_digest(self.output_bytes) != self.record.output_digest:
+            raise ValueError("stored output bytes do not match the result digest")
+
+
+class ResultStore(Protocol):
+    """Minimal read contract; persistence and trust are implementation responsibilities."""
+    def get(self, result_id: str) -> StoredResult | None: ...
+
+
+class InMemoryResultStore:
+    """Bounded process-local reference store; not durable or an authenticated trust anchor."""
+    def __init__(self, capacity: int = 10_000) -> None:
+        if type(capacity) is not int or not 1 <= capacity <= 1_000_000:
+            raise ValueError("capacity must be an integer from 1 to 1,000,000")
+        self.capacity = capacity
+        self._records: dict[str, StoredResult] = {}
+        self._lock = RLock()
+
+    def put(self, record: ResultRecord, output_bytes: bytes) -> None:
+        stored = StoredResult(record, output_bytes)
+        with self._lock:
+            if record.result_id in self._records:
+                raise KeyError("result_id already exists; result records are immutable")
+            if len(self._records) >= self.capacity:
+                raise OverflowError("result store capacity reached; no records were evicted")
+            self._records[record.result_id] = stored
+
+    def get(self, result_id: str) -> StoredResult | None:
+        if not isinstance(result_id, str) or not result_id:
+            raise ValueError("result_id must be a non-empty string")
+        with self._lock:
+            stored = self._records.get(result_id)
+            if stored is None:
+                return None
+            # Recheck on every read so accidental in-memory corruption fails closed.
+            if sha256_output_digest(stored.output_bytes) != stored.record.output_digest:
+                return None
+            return stored
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._records)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +144,7 @@ class CNFOutcome:
     reason: str
     result: ResultRecord | None = None
     proof: ComputationEliminationProof | None = None
+    output_bytes: bytes | None = None
 
 
 class ProofChecker:
@@ -205,6 +267,7 @@ class ComputationalNecessityField:
         current_inputs: tuple[InputVersion, ...] | None,
         prior_result: ResultRecord | None = None,
         proof: ComputationEliminationProof | None = None,
+        serialized_output: bytes | None = None,
         now: float,
     ) -> CNFOutcome:
         if not isinstance(contract, ComputationContract):
@@ -219,11 +282,46 @@ class ComputationalNecessityField:
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "input_versions_changed_or_incomplete")
         if prior_result is None or proof is None:
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "no_proven_reusable_result")
+        if not isinstance(serialized_output, bytes):
+            return CNFOutcome(CNFDecision.EXECUTE_EXACT, "serialized_output_unavailable")
+        if prior_result.output_digest is None or sha256_output_digest(serialized_output) != prior_result.output_digest:
+            return CNFOutcome(CNFDecision.EXECUTE_EXACT, "serialized_output_digest_mismatch")
         if not self.checker.verify(contract, prior_result, proof, now=now):
             return CNFOutcome(CNFDecision.EXECUTE_EXACT, "reuse_proof_invalid_or_expired")
         return CNFOutcome(
             CNFDecision.REUSE_VALID_RESULT,
-            "contract_inputs_output_digest_and_result_proof_verified",
+            "contract_inputs_serialized_output_and_proof_verified",
             prior_result,
             proof,
+            serialized_output,
+        )
+
+    def decide_from_store(
+        self,
+        contract: ComputationContract,
+        *,
+        current_inputs: tuple[InputVersion, ...] | None,
+        result_id: str,
+        proof: ComputationEliminationProof | None,
+        result_store: ResultStore,
+        now: float,
+    ) -> CNFOutcome:
+        """Use stored bytes only after their digest and the CNF proof both verify."""
+        if not callable(getattr(result_store, "get", None)):
+            raise TypeError("result_store must implement get(result_id)")
+        try:
+            stored = result_store.get(result_id)
+        except Exception:
+            return CNFOutcome(CNFDecision.EXECUTE_EXACT, "result_store_unavailable")
+        if not isinstance(stored, StoredResult) or stored.record.result_id != result_id:
+            return CNFOutcome(CNFDecision.EXECUTE_EXACT, "stored_result_missing_or_unverifiable")
+        if sha256_output_digest(stored.output_bytes) != stored.record.output_digest:
+            return CNFOutcome(CNFDecision.EXECUTE_EXACT, "stored_output_digest_mismatch")
+        return self.decide(
+            contract,
+            current_inputs=current_inputs,
+            prior_result=stored.record,
+            proof=proof,
+            serialized_output=stored.output_bytes,
+            now=now,
         )
