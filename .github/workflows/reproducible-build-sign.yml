@@ -69,7 +69,7 @@ jobs:
         with:
           inputs: trust/python/pacf-guard/artifacts/*.whl trust/python/pacf-guard/artifacts/*.cdx.json trust/python/pacf-guard/artifacts/SHA256SUMS
       - name: Upload reproducible artifacts and signature bundles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pacf-guard-reproducible-signed
           path: trust/python/pacf-guard/artifacts/
