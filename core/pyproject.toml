@@ -7,7 +7,7 @@ name = "pacf-core"
 version = "0.5.0"
 description = "Platform-neutral computation contracts and adaptive execution foundations for PACF"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pacf-protocol>=0.1,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

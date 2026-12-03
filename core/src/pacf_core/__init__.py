@@ -16,15 +16,21 @@ from .locality import (
     TransferLink, UnknownDataResidencyError, estimate_data_movement,
 )
 from .stores import SQLiteResultStore
+from .measurements import MeasurementProvider, MeasurementSnapshot
+from .benchmark import (
+    BenchmarkComparison, BenchmarkCorrectnessError, BenchmarkHarness, BenchmarkStats,
+)
 from pacf_protocol import InMemoryTelemetrySink, TelemetryEvent, TelemetrySink
 
 __all__ = [
     "BaselineExecutor", "CancellationToken", "CNFDecision", "CNFOutcome",
+    "BenchmarkComparison", "BenchmarkCorrectnessError", "BenchmarkHarness", "BenchmarkStats",
     "CausalDataFabric", "ComputationContract", "ComputationEliminationProof",
     "ComputationalNecessityField", "ComputeResource", "CostEstimate", "CorrectnessClass",
     "DataResidency", "ExecutionCancelled", "ExecutionContext", "ExecutionDeadlineExceeded",
     "ExecutionResult", "ImpactResult", "InputVersion", "InMemoryResultStore",
-    "InMemoryTelemetrySink", "MovementEstimate", "NoFeasiblePlanError", "NoTransferRouteError",
+    "InMemoryTelemetrySink", "MeasurementProvider", "MeasurementSnapshot",
+    "MovementEstimate", "NoFeasiblePlanError", "NoTransferRouteError",
     "PlacementPlan", "ProofChecker", "RecomputeFrontier", "ResidentComputeCell",
     "ResourceBudget", "ResultRecord", "ResultStore", "SQLiteResultStore", "StoredResult", "TelemetryEvent",
     "TelemetrySink", "TransferLink", "UnknownDataResidencyError",

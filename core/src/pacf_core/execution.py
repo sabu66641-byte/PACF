@@ -11,6 +11,7 @@ import re
 
 from pacf_protocol import TelemetryEvent, TelemetrySink
 from .contracts import ComputationContract, CorrectnessClass
+from .measurements import MeasurementProvider, MeasurementSnapshot
 
 T = TypeVar("T")
 _CORRELATION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$")
@@ -75,10 +76,21 @@ class ExecutionResult(Generic[T]):
 
 class BaselineExecutor:
     """Run EXACT reference work and optionally emit privacy-minimized telemetry."""
-    def __init__(self, telemetry_sink: TelemetrySink | None = None) -> None:
+    def __init__(
+        self,
+        telemetry_sink: TelemetrySink | None = None,
+        *,
+        measurement_provider: MeasurementProvider | None = None,
+    ) -> None:
         if telemetry_sink is not None and not callable(getattr(telemetry_sink, "emit", None)):
             raise TypeError("telemetry_sink must implement emit(event)")
+        if measurement_provider is not None and (
+            not callable(getattr(measurement_provider, "begin", None))
+            or not callable(getattr(measurement_provider, "finish", None))
+        ):
+            raise TypeError("measurement_provider must implement begin() and finish(token)")
         self.telemetry_sink = telemetry_sink
+        self.measurement_provider = measurement_provider
 
     def execute(self, contract: ComputationContract, operation: Callable[[], T], *,
                 context: ExecutionContext | None = None,
@@ -126,8 +138,17 @@ class BaselineExecutor:
             effective_context = ExecutionContext(context.cancellation_token, deadline)
 
         outcome = "completed"
+        measurement_token: object | None = None
+        measurement_started = False
         try:
             effective_context.checkpoint()
+            if self.measurement_provider is not None:
+                try:
+                    measurement_token = self.measurement_provider.begin()
+                    measurement_started = True
+                except Exception:
+                    # A broken metrics adapter must not block required computation.
+                    measurement_started = False
             output = operation(effective_context)
             effective_context.checkpoint()
             return ExecutionResult(contract.task_id, contract.semantic_version,
@@ -142,11 +163,25 @@ class BaselineExecutor:
             outcome = "failed"
             raise
         finally:
-            self._emit_telemetry(contract, correlation_id, started_wall,
-                                 (monotonic() - started) * 1000.0, outcome)
+            measurements = None
+            if measurement_started and self.measurement_provider is not None:
+                try:
+                    observed = self.measurement_provider.finish(measurement_token)
+                    if isinstance(observed, MeasurementSnapshot):
+                        measurements = observed
+                except Exception:
+                    # Unknown counter data remains None; measurement failure is non-fatal.
+                    measurements = None
+            self._emit_telemetry(
+                contract, correlation_id, started_wall,
+                (monotonic() - started) * 1000.0, outcome, measurements,
+            )
 
-    def _emit_telemetry(self, contract: ComputationContract, correlation_id: str,
-                        occurred_at: float, elapsed_ms: float, outcome: str) -> None:
+    def _emit_telemetry(
+        self, contract: ComputationContract, correlation_id: str,
+        occurred_at: float, elapsed_ms: float,
+        outcome: str, measurements: MeasurementSnapshot | None,
+    ) -> None:
         if self.telemetry_sink is None:
             return
         event = TelemetryEvent(
@@ -157,11 +192,11 @@ class BaselineExecutor:
             resource_class="baseline_exact",
             outcome=outcome,
             elapsed_ms=max(0.0, elapsed_ms),
-            compute_ms=None,
-            transfer_bytes=None,
-            queue_wait_ms=None,
-            peak_memory_bytes=None,
-            energy_joules=None,
+            compute_ms=measurements.compute_ms if measurements is not None else None,
+            transfer_bytes=measurements.transfer_bytes if measurements is not None else None,
+            queue_wait_ms=measurements.queue_wait_ms if measurements is not None else None,
+            peak_memory_bytes=measurements.peak_memory_bytes if measurements is not None else None,
+            energy_joules=measurements.energy_joules if measurements is not None else None,
         )
         # Observability failure must not change computation semantics or hide its error.
         try:

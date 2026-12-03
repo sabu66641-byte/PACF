@@ -13,6 +13,7 @@ from pacf_core import (
     ExecutionContext, ExecutionDeadlineExceeded, InMemoryResultStore, InputVersion,
     NoFeasiblePlanError, NoTransferRouteError, ProofChecker, ResidentComputeCell,
     ResourceBudget, ResultRecord, SQLiteResultStore, TransferLink, UnknownDataResidencyError,
+    MeasurementSnapshot, BenchmarkHarness, BenchmarkCorrectnessError,
     estimate_data_movement, select_resource, sha256_output_digest,
 )
 
@@ -423,6 +424,94 @@ class LocalityTests(unittest.TestCase):
         plan = select_resource(contract, resources, {"cpu": CostEstimate(0.3), "gpu": CostEstimate(0.3)}, locality=locality)
         self.assertEqual(plan.resource_id, "gpu")
         self.assertEqual(plan.movement.transfer_bytes, 100)
+
+
+
+class MeasurementAndBenchmarkTests(unittest.TestCase):
+    def test_measurement_provider_values_are_emitted_to_telemetry(self):
+        from pacf_protocol import InMemoryTelemetrySink
+
+        class Provider:
+            def begin(self):
+                return "token"
+
+            def finish(self, token):
+                self.assert_token = token
+                return MeasurementSnapshot(
+                    compute_ms=2.5, transfer_bytes=64, queue_wait_ms=0.2,
+                    peak_memory_bytes=1024, energy_joules=None,
+                )
+
+        provider = Provider()
+        sink = InMemoryTelemetrySink()
+        contract = ComputationContract.create(
+            task_id="measured", semantic_version="1", inputs=[], output_schema="int"
+        )
+        result = BaselineExecutor(
+            sink, measurement_provider=provider
+        ).execute(contract, lambda: 7)
+        event = sink.snapshot()[0]
+        self.assertEqual(result.output, 7)
+        self.assertEqual(event.compute_ms, 2.5)
+        self.assertEqual(event.transfer_bytes, 64)
+        self.assertEqual(event.queue_wait_ms, 0.2)
+        self.assertEqual(event.peak_memory_bytes, 1024)
+        self.assertIsNone(event.energy_joules)
+        self.assertEqual(provider.assert_token, "token")
+
+    def test_measurement_provider_failure_does_not_change_computation(self):
+        from pacf_protocol import InMemoryTelemetrySink
+
+        class BrokenProvider:
+            def begin(self):
+                raise RuntimeError("counter unavailable")
+
+            def finish(self, token):
+                raise AssertionError("finish must not run")
+
+        sink = InMemoryTelemetrySink()
+        contract = ComputationContract.create(
+            task_id="measured-fallback", semantic_version="1", inputs=[], output_schema="int"
+        )
+        result = BaselineExecutor(
+            sink, measurement_provider=BrokenProvider()
+        ).execute(contract, lambda: 11)
+        self.assertEqual(result.output, 11)
+        self.assertIsNone(sink.snapshot()[0].compute_ms)
+
+    def test_measurement_snapshot_rejects_invalid_counters(self):
+        with self.assertRaises(ValueError):
+            MeasurementSnapshot(transfer_bytes=-1)
+        with self.assertRaises(ValueError):
+            MeasurementSnapshot(compute_ms=float("nan"))
+
+    def test_benchmark_compares_outputs_and_reports_statistics(self):
+        harness = BenchmarkHarness(track_python_memory=True)
+        comparison = harness.compare(
+            lambda: {"value": 4},
+            lambda: {"value": 4},
+            serializer=lambda value: json.dumps(value, sort_keys=True).encode("utf-8"),
+            warmup_iterations=1,
+            iterations=3,
+        )
+        self.assertEqual(comparison.reference.output_digest, comparison.candidate.output_digest)
+        self.assertEqual(comparison.reference.iterations, 3)
+        self.assertGreaterEqual(comparison.reference.median_ms, 0.0)
+        self.assertIsNotNone(comparison.reference.peak_python_bytes)
+
+    def test_benchmark_rejects_candidate_output_mismatch(self):
+        harness = BenchmarkHarness()
+        with self.assertRaises(BenchmarkCorrectnessError):
+            harness.compare(
+                lambda: 1, lambda: 2,
+                serializer=lambda value: str(value).encode("ascii"),
+                warmup_iterations=0, iterations=1,
+            )
+
+    def test_idle_floor_is_reported_separately(self):
+        result = BenchmarkHarness().measure_idle_floor(iterations=4)
+        self.assertEqual(result.iterations, 4)
+        self.assertEqual(result.output_digest, sha256_output_digest(b""))
 
 
 if __name__ == "__main__":

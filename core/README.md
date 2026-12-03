@@ -13,6 +13,8 @@ core/
 ├── src/pacf_core/
 │   ├── contracts.py   # 計算契約・入力バージョン・資源予算
 │   ├── execution.py   # EXACT基準経路・協調キャンセル・期限チェック・テレメトリ
+│   ├── measurements.py# 実測カウンターのhost adapter契約
+│   ├── benchmark.py   # 出力同値性・時間・Python割当量の比較
 │   ├── cnf.py         # 保存出力照合・CNF再利用判定・proof整合性検査
 │   ├── stores.py      # SQLite永続Result Store参照実装
 │   ├── causal.py      # 因果DAG・版管理・再計算frontier
@@ -83,6 +85,13 @@ Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来�
 `execution.py`は`EXACT`専用の基準実行経路に協調キャンセルと単調時計ベースのdeadlineを追加します。契約の`max_compute_seconds`と`max_total_seconds`のうち短い方が実行期限になります。呼び出し側からより短いdeadlineが渡された場合は、その期限も優先します。
 
 長時間処理は`execute_cooperative()`に`ExecutionContext`を受け取り、安全な地点で`checkpoint()`を呼ぶ必要があります。**任意のPython関数を強制終了させる機能ではありません。** 協調checkpointを呼ばないblocking処理は途中停止できず、終了後に期限超過が検出されます。強制キャンセルは将来の隔離されたhost/runtime adapterで実装する必要があります。
+
+
+### 測定・ベンチマーク基盤
+
+`MeasurementProvider`はhost/backendが実際に観測したcompute time、transfer bytes、queue wait、peak memory、energyを返すための差し込み契約です。未対応・取得失敗の値は`None`のまま扱い、計算結果には影響させません。既定のPython経路はハードウェアカウンターを捏造しません。
+
+`BenchmarkHarness`は同じ入力条件でreferenceとcandidateを反復実行し、毎回シリアライズ出力のSHA-256を照合してから時間を比較します。cold-start、median、p95、process CPU time、任意のPython割当ピークを記録します。Python割当量はプロセス全体やGPUメモリの代替ではありません。idle floorは空関数呼び出しの計測値であり、OS上のPACF常駐idle footprintとは区別します。
 
 ## AIC / Security Coreとの関係
 
