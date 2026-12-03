@@ -90,22 +90,53 @@ class ResultStore(Protocol):
 
 
 class InMemoryResultStore:
-    """Bounded process-local reference store; not durable or an authenticated trust anchor."""
-    def __init__(self, capacity: int = 10_000) -> None:
+    """Byte- and entry-bounded process-local store; never evicts or authenticates records."""
+    def __init__(
+        self,
+        capacity: int = 10_000,
+        *,
+        max_result_bytes: int = 16 * 1024 * 1024,
+        max_total_bytes: int = 256 * 1024 * 1024,
+    ) -> None:
         if type(capacity) is not int or not 1 <= capacity <= 1_000_000:
             raise ValueError("capacity must be an integer from 1 to 1,000,000")
+        if type(max_result_bytes) is not int or not 1 <= max_result_bytes <= 1024 * 1024 * 1024:
+            raise ValueError("max_result_bytes must be an integer from 1 byte to 1 GiB")
+        if type(max_total_bytes) is not int or not 1 <= max_total_bytes <= 4 * 1024 * 1024 * 1024:
+            raise ValueError("max_total_bytes must be an integer from 1 byte to 4 GiB")
+        if max_result_bytes > max_total_bytes:
+            raise ValueError("max_result_bytes cannot exceed max_total_bytes")
         self.capacity = capacity
+        self.max_result_bytes = max_result_bytes
+        self.max_total_bytes = max_total_bytes
         self._records: dict[str, StoredResult] = {}
+        self._bytes_used = 0
         self._lock = RLock()
 
     def put(self, record: ResultRecord, output_bytes: bytes) -> None:
+        if not isinstance(record, ResultRecord):
+            raise TypeError("record must be a ResultRecord")
+        if not isinstance(output_bytes, bytes):
+            raise TypeError("output_bytes must be bytes")
+        result_size = len(output_bytes)
+        if result_size > self.max_result_bytes:
+            raise ValueError("result exceeds the per-record byte limit")
         stored = StoredResult(record, output_bytes)
         with self._lock:
             if record.result_id in self._records:
                 raise KeyError("result_id already exists; result records are immutable")
             if len(self._records) >= self.capacity:
-                raise OverflowError("result store capacity reached; no records were evicted")
+                raise OverflowError("result store entry capacity reached; no records were evicted")
+            if self._bytes_used + result_size > self.max_total_bytes:
+                raise OverflowError("result store byte capacity reached; no records were evicted")
             self._records[record.result_id] = stored
+            self._bytes_used += result_size
+
+    @property
+    def bytes_used(self) -> int:
+        """Number of output bytes currently accounted for by the store."""
+        with self._lock:
+            return self._bytes_used
 
     def get(self, result_id: str) -> StoredResult | None:
         if not isinstance(result_id, str) or not result_id:
@@ -138,6 +169,28 @@ class ComputationEliminationProof:
     output_digest: str
     checker_version: str
     proof_digest: str
+
+    def __post_init__(self) -> None:
+        for name in ("result_id", "task_id", "semantic_version", "checker_version"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value or len(value) > 160:
+                raise ValueError(f"{name} must be a bounded non-empty string")
+            if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
+                raise ValueError(f"{name} cannot contain control characters")
+        for name in ("contract_fingerprint", "output_digest", "proof_digest"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not _DIGEST_RE.fullmatch(value):
+                raise ValueError(f"{name} must be a lowercase SHA-256 hex digest")
+        if not isinstance(self.inputs, tuple) or any(not isinstance(x, InputVersion) for x in self.inputs):
+            raise TypeError("proof inputs must be a tuple of InputVersion values")
+        if tuple(sorted(self.inputs)) != self.inputs:
+            raise ValueError("proof inputs must be sorted")
+        if len({item.input_id for item in self.inputs}) != len(self.inputs):
+            raise ValueError("proof inputs cannot contain duplicate identities")
+        if self.valid_until is not None and (
+            type(self.valid_until) not in (int, float) or not math.isfinite(self.valid_until)
+        ):
+            raise ValueError("valid_until must be finite or None")
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,34 +249,38 @@ class ProofChecker:
             return False
         if not isinstance(result, ResultRecord) or not isinstance(proof, ComputationEliminationProof):
             return False
-        if type(now) not in (int, float) or not math.isfinite(now):
+        try:
+            if type(now) not in (int, float) or not math.isfinite(now):
+                return False
+            if result.output_digest is None or not _DIGEST_RE.fullmatch(result.output_digest):
+                return False
+            if result.produced_at > now or not self._matches(contract, result):
+                return False
+            if result.valid_until is not None and contract.valid_until is not None and result.valid_until > contract.valid_until:
+                return False
+            if proof.checker_version != self.VERSION or proof.result_id != result.result_id:
+                return False
+            if proof.task_id != contract.task_id or proof.semantic_version != contract.semantic_version:
+                return False
+            if proof.contract_fingerprint != contract.fingerprint or proof.inputs != contract.inputs:
+                return False
+            if proof.valid_until != result.valid_until or proof.output_digest != result.output_digest:
+                return False
+            if not _DIGEST_RE.fullmatch(proof.proof_digest):
+                return False
+            if contract.valid_until is not None and now > contract.valid_until:
+                return False
+            if result.valid_until is not None and now > result.valid_until:
+                return False
+            expected = hashlib.sha256(self._body(
+                proof.result_id, proof.task_id, proof.semantic_version,
+                proof.contract_fingerprint, proof.inputs, proof.valid_until,
+                proof.output_digest, proof.checker_version,
+            )).hexdigest()
+            return expected == proof.proof_digest
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            # A malformed or corrupted proof is never a reason to skip exact execution.
             return False
-        if result.output_digest is None or not _DIGEST_RE.fullmatch(result.output_digest):
-            return False
-        if result.produced_at > now or not self._matches(contract, result):
-            return False
-        if result.valid_until is not None and contract.valid_until is not None and result.valid_until > contract.valid_until:
-            return False
-        if proof.checker_version != self.VERSION or proof.result_id != result.result_id:
-            return False
-        if proof.task_id != contract.task_id or proof.semantic_version != contract.semantic_version:
-            return False
-        if proof.contract_fingerprint != contract.fingerprint or proof.inputs != contract.inputs:
-            return False
-        if proof.valid_until != result.valid_until or proof.output_digest != result.output_digest:
-            return False
-        if not _DIGEST_RE.fullmatch(proof.proof_digest):
-            return False
-        if contract.valid_until is not None and now > contract.valid_until:
-            return False
-        if result.valid_until is not None and now > result.valid_until:
-            return False
-        expected = hashlib.sha256(self._body(
-            proof.result_id, proof.task_id, proof.semantic_version,
-            proof.contract_fingerprint, proof.inputs, proof.valid_until,
-            proof.output_digest, proof.checker_version,
-        )).hexdigest()
-        return expected == proof.proof_digest
 
     @staticmethod
     def _matches(contract: ComputationContract, result: ResultRecord) -> bool:

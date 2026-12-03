@@ -145,6 +145,28 @@ class CNFTests(unittest.TestCase):
         with self.assertRaises(OverflowError):
             store.put(other, self.output_bytes)
 
+    def test_result_store_enforces_per_record_and_total_byte_budgets(self):
+        too_small = InMemoryResultStore(capacity=2, max_result_bytes=8, max_total_bytes=16)
+        with self.assertRaises(ValueError):
+            too_small.put(self.result, self.output_bytes)
+        bounded = InMemoryResultStore(capacity=2, max_result_bytes=9, max_total_bytes=9)
+        bounded.put(self.result, self.output_bytes)
+        self.assertEqual(bounded.bytes_used, len(self.output_bytes))
+        other = replace(self.result, result_id="r-2")
+        with self.assertRaises(OverflowError):
+            bounded.put(other, self.output_bytes)
+        self.assertEqual(len(bounded), 1)
+        self.assertEqual(bounded.bytes_used, len(self.output_bytes))
+
+    def test_result_store_rejects_inconsistent_byte_limits(self):
+        with self.assertRaises(ValueError):
+            InMemoryResultStore(max_result_bytes=10, max_total_bytes=9)
+
+    def test_proof_checker_returns_false_for_corrupted_proof_object(self):
+        corrupted = replace(self.proof)
+        object.__setattr__(corrupted, "proof_digest", 123)
+        self.assertFalse(self.checker.verify(self.contract, self.result, corrupted, now=30.0))
+
 
 class CausalTests(unittest.TestCase):
     def setUp(self):

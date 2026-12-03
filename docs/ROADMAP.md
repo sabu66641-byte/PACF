@@ -14,7 +14,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Add bounded structured telemetry events and a process-local reference sink.
 - [x] Emit baseline execution telemetry from Compute Core and expose a bounded AIC feature adapter.
 - [x] Add an optional Security Core risk-scorer plugin interface and a deterministic low-risk placeholder.
-- [x] Add a strict, deterministic, bounded JSON wire codec with explicit record types and schema-version checks.
+- [x] Add a strict, deterministic, bounded JSON wire codec with explicit record types, schema-version checks, and a maximum nesting depth.
 - [ ] Add compatibility negotiation, cross-language schema generation/conformance, trusted token signature verification, durable telemetry export, and measured hardware counters.
 - [ ] Add calibrated AIC anomaly models and operational review workflows.
 
@@ -39,12 +39,12 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Implement task/input/contract-version matching for a prior result.
 - [x] Bind the local reuse proof record to an explicit SHA-256 digest of serialized output bytes.
 - [x] Require the actual serialized output bytes to match the recorded digest before returning a reusable result.
-- [x] Add a bounded immutable in-memory ResultStore reference with no silent overwrite/eviction and digest checks at insertion and read.
+- [x] Add a bounded immutable in-memory ResultStore reference with per-result and aggregate byte limits, no silent overwrite/eviction, and digest checks at insertion and read.
 - [x] Reject missing/malformed/tampered output bytes and digests, stale results, malformed dependency state, and tampered proof metadata with exact fallback.
 - [ ] Bind proof issuance and output-byte verification to a trusted persistent result store and independently trusted checker.
 - [ ] Add signed provenance, durable invalidation, and adversarial full-recompute-oracle tests.
 
-**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. The reference store is process-local, bounded, non-durable, and not an authenticated trust anchor. The unkeyed proof digest is not a signature or formal proof; trusted persistent provenance and independent verification remain open.
+**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. The process-local reference store is bounded by both entry count and output-byte budgets (16 MiB per result and 256 MiB total by default), and rejects writes at capacity without silent eviction. It remains non-durable and is not an authenticated trust anchor. The unkeyed proof digest is not a signature or formal proof; trusted persistent provenance and independent verification remain open.
 
 ## Phase 2 — Causal Data Fabric
 

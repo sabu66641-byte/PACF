@@ -3,7 +3,7 @@ import unittest
 from pacf_protocol import (
     CommandRequest, CoreId, ExecutionResult, ExecutionStatus, MessageEnvelope,
     MessageType, PermissionTokenRef, RiskAssessment, TelemetryEvent, canonical_digest,
-    MAX_WIRE_BYTES, ProtocolDecodeError, decode_record, encode_record,
+    MAX_WIRE_BYTES, MAX_JSON_NESTING, ProtocolDecodeError, decode_record, encode_record,
 )
 
 
@@ -38,6 +38,12 @@ class ProtocolTests(unittest.TestCase):
 
     def test_canonical_digest_is_stable(self):
         self.assertEqual(canonical_digest({"b": 2, "a": 1}), canonical_digest({"a": 1, "b": 2}))
+
+    def test_digest_fields_reject_non_string_values_cleanly(self):
+        with self.assertRaises(ValueError):
+            ExecutionResult("request-1", "a" * 64, ExecutionStatus.COMPLETED, 123, 1.0, "completed")
+        with self.assertRaises(ValueError):
+            TelemetryEvent("event-1", "correlation-1", 123, 1.0, "cpu", "completed", 1.0, None, None, None, None)
 
 
 class ProtocolCodecTests(unittest.TestCase):
@@ -96,6 +102,15 @@ class ProtocolCodecTests(unittest.TestCase):
     def test_oversized_wire_data_is_rejected_before_parsing(self):
         with self.assertRaises(ProtocolDecodeError):
             decode_record(b"x" * (MAX_WIRE_BYTES + 1))
+
+    def test_excessive_json_nesting_is_rejected_before_parsing(self):
+        nested = b"[" * MAX_JSON_NESTING + b"0" + b"]" * MAX_JSON_NESTING
+        wire = (
+            b'{"schema_version":"1.0","record_type":"permission_token_ref","payload":'
+            + nested + b"}"
+        )
+        with self.assertRaises(ProtocolDecodeError):
+            decode_record(wire)
 
     def test_unsupported_record_type_is_rejected(self):
         wire = json.loads(encode_record(self.records[0]))

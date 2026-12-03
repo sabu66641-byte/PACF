@@ -20,10 +20,37 @@ from .schema import (
 )
 
 MAX_WIRE_BYTES = 1_048_576
+MAX_JSON_NESTING = 32
 
 
 class ProtocolDecodeError(ValueError):
     """Raised when a wire record is malformed, unsupported, or exceeds limits."""
+
+
+def _check_json_nesting(data: bytes) -> None:
+    """Bound container nesting before invoking the recursive standard JSON parser."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in data:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif byte == 0x5C:
+                escaped = True
+            elif byte == 0x22:
+                in_string = False
+            continue
+        if byte == 0x22:
+            in_string = True
+        elif byte in (0x7B, 0x5B):
+            depth += 1
+            if depth > MAX_JSON_NESTING:
+                raise ProtocolDecodeError("wire JSON exceeds the nesting-depth limit")
+        elif byte in (0x7D, 0x5D):
+            depth -= 1
+            if depth < 0:
+                raise ProtocolDecodeError("wire JSON has unbalanced containers")
 
 
 ProtocolRecord: TypeAlias = (
@@ -138,6 +165,7 @@ def decode_record(data: bytes) -> ProtocolRecord:
         raise TypeError("wire data must be bytes")
     if not data or len(data) > MAX_WIRE_BYTES:
         raise ProtocolDecodeError("wire data is empty or exceeds the size limit")
+    _check_json_nesting(data)
     try:
         wire = json.loads(
             data.decode("utf-8"),
@@ -152,12 +180,13 @@ def decode_record(data: bytes) -> ProtocolRecord:
         if record_type is None:
             raise ValueError("unknown protocol record type")
         return _decode_payload(record_type, wire["payload"])
-    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, KeyError, RecursionError) as exc:
         raise ProtocolDecodeError(str(exc)) from exc
 
 
 __all__ = [
     "MAX_WIRE_BYTES",
+    "MAX_JSON_NESTING",
     "ProtocolDecodeError",
     "ProtocolRecord",
     "encode_record",

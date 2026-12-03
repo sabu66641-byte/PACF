@@ -135,7 +135,10 @@ class ExecutionResult:
             raise ValueError("contract_fingerprint must be a lowercase SHA-256 hex digest")
         if not isinstance(self.status, ExecutionStatus):
             raise TypeError("status must be an ExecutionStatus")
-        if self.output_digest is not None and not re.fullmatch(r"[a-f0-9]{64}", self.output_digest):
+        if self.output_digest is not None and (
+            not isinstance(self.output_digest, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", self.output_digest)
+        ):
             raise ValueError("output_digest must be SHA-256 hex or None")
         _finite(self.elapsed_ms, "elapsed_ms")
 
@@ -186,7 +189,9 @@ class TelemetryEvent:
     def __post_init__(self) -> None:
         for name in ("event_id", "correlation_id", "resource_class", "outcome", "schema_version"):
             _token(getattr(self, name), name)
-        if not re.fullmatch(r"[a-f0-9]{64}", self.contract_fingerprint):
+        if not isinstance(self.contract_fingerprint, str) or not re.fullmatch(
+            r"[a-f0-9]{64}", self.contract_fingerprint
+        ):
             raise ValueError("contract_fingerprint must be a lowercase SHA-256 hex digest")
         for name in ("occurred_at", "elapsed_ms"):
             _finite(getattr(self, name), name)
