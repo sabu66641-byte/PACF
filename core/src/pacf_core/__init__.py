@@ -1,8 +1,9 @@
 """PACF Compute Core: executable foundations, separate from Security Core."""
 from .causal import CausalDataFabric, ImpactResult, RecomputeFrontier
 from .cnf import (
-    CNFDecision, CNFOutcome, ComputationEliminationProof,
-    ComputationalNecessityField, ProofChecker, ResultRecord, sha256_output_digest,
+    CNFDecision, CNFOutcome, ComputationEliminationProof, InMemoryResultStore,
+    ResultStore, StoredResult, ComputationalNecessityField, ProofChecker,
+    ResultRecord, sha256_output_digest,
 )
 from .contracts import ComputationContract, CorrectnessClass, InputVersion, ResourceBudget
 from .execution import (
@@ -21,11 +22,11 @@ __all__ = [
     "CausalDataFabric", "ComputationContract", "ComputationEliminationProof",
     "ComputationalNecessityField", "ComputeResource", "CostEstimate", "CorrectnessClass",
     "DataResidency", "ExecutionCancelled", "ExecutionContext", "ExecutionDeadlineExceeded",
-    "ExecutionResult", "ImpactResult", "InputVersion", "InMemoryTelemetrySink",
-    "MovementEstimate", "NoFeasiblePlanError", "NoTransferRouteError", "PlacementPlan",
-    "ProofChecker", "RecomputeFrontier", "ResidentComputeCell", "ResourceBudget",
-    "ResultRecord", "TelemetryEvent", "TelemetrySink", "TransferLink",
-    "UnknownDataResidencyError", "estimate_data_movement", "select_resource",
-    "sha256_output_digest",
+    "ExecutionResult", "ImpactResult", "InputVersion", "InMemoryResultStore",
+    "InMemoryTelemetrySink", "MovementEstimate", "NoFeasiblePlanError", "NoTransferRouteError",
+    "PlacementPlan", "ProofChecker", "RecomputeFrontier", "ResidentComputeCell",
+    "ResourceBudget", "ResultRecord", "ResultStore", "StoredResult", "TelemetryEvent",
+    "TelemetrySink", "TransferLink", "UnknownDataResidencyError",
+    "estimate_data_movement", "select_resource", "sha256_output_digest",
 ]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
