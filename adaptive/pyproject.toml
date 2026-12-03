@@ -7,7 +7,7 @@ name = "pacf-adaptive-intelligence"
 version = "0.2.0"
 description = "Constrained learning and recovery proposal foundations for PACF"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pacf-protocol>=0.1,<1"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
