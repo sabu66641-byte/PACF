@@ -12,25 +12,26 @@ trust/
 ├── POLICY.md
 ├── RECOVERY.md
 ├── pyproject.toml
-├── src/pacf_trust/
+├── src/pacf_security/
 ├── tests/
 └── python/pacf-guard/    # optional defensive/research reference package
 ```
 
 `pacf_security` はホスト連携前の境界参照実装です。`pacf_guard` は既存の実験パッケージで、完全なSecurity Coreや本番認証機構ではありません。
 
-## 三大Coreとの信頼境界
+## 四基盤の信頼境界
 
 | Core / 領域 | 役割 | 権限境界 |
 |---|---|---|
-| Compute Core | 契約に沿った計算最適化 | 計画選択はできるが認可を変更できない |
-| Adaptive Intelligence Core (AIC) | 学習・計画候補・復旧提案 | 提案のみ。権限付与、fencing、promotionを実行できない |
-| Security Core | 検証、認可、拒否、fencing、監査 | 信頼済みホスト証拠に基づく範囲のみ |
+| Compute Foundation | 契約に沿った計算最適化 | 計画選択はできるが認可を変更できない |
+| Intelligence Foundation (AIC) | 学習・計画候補 | 提案のみ。権限付与や復旧を実行できない |
+| Trust Foundation | Security・Auto Recovery | 信頼済みホスト証拠に基づく範囲のみ |
+| Causal Foundation | 因果DAG・Impact Radius・推論 | 検証済み依存関係を提供するが認可を変更しない |
 | Host OS/runtime | 最終権限者 | identity、process、memory、device、permissionを強制 |
 
 ホストOS/runtimeがプロセス識別、メモリ分離、ユーザー権限、デバイスアクセス、特権操作の最終権限を保持します。PACFはこれを置き換えず、ホストから与えられた限定的な権限を検証・仲介します。
 
-アプリケーションは `authenticated=true`、`is_admin=true`、`trusted=true`、独自capabilityなどを送って自分を認証・認可できません。AICや学習モデルも同様に権限を自己付与できません。
+アプリケーションは `authenticated=true`、`is_admin=true`、`trusted=true`、独自capabilityなどを送って自分を認証・認可できません。Intelligence FoundationのAICや学習モデルも同様に権限を自己付与できません。
 
 ## Auto Recovery
 
@@ -62,12 +63,13 @@ AICのpolicy output、replay data、telemetry、recovery proposalはすべて未
 - [ASSURANCE.md](ASSURANCE.md)：negative regression、fuzzing、SAST、依存監査、SBOM、再現可能build、署名、native sanitizer。
 - [POLICY.md](POLICY.md)：public repositoryへの保存ルールとcredential lifecycle。
 - [RECOVERY.md](RECOVERY.md)：artifact provenanceと安全な復旧。
-- [Adaptive Intelligence Core](../adaptive/README.md)：policy/replay/recovery proposalの実装境界。
+- [Intelligence Foundation / AIC](../intelligence/README.md)：policy/replay/recovery proposalの実装境界。
 
 ## 実行とテスト
 
 ```bash
-cd security
+cd trust
+python -m pip install --no-deps -e ../interface/protocol
 python -m pip install -e .
 python -m unittest discover -s tests -v
 

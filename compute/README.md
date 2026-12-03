@@ -1,13 +1,13 @@
-# PACF Compute Core
+# PACF Compute Foundation — Compute Core
 
-**位置づけ：PACFの主目的・計算の本体。** Compute Coreは、必要な計算だけを正しく実行し、再計算・データ移動・待ち時間・同期・資源競合を含む全体コストを抑えることを目指します。Security Coreは不可欠な信頼基盤、Adaptive Intelligence Core（AIC）は計画改善と復旧提案を担当します。
+**位置づけ：PACFの主目的・計算の本体。** Compute Coreは、必要な計算だけを正しく実行し、再計算・データ移動・待ち時間・同期・資源競合を含む全体コストを抑えることを目指します。Trust FoundationはSecurityとAuto Recoveryを独立して担当し、Intelligence Foundation / AICは計算計画の改善を提案します。Causal Foundationは因果依存関係とImpact Radiusを担当します。
 
 このディレクトリには説明だけでなく、Compute Coreの実行可能なPython参照実装を置きます。設計上の未実装機能を、コードがあるかのように扱ってはいけません。
 
 ## 実装レイアウト
 
 ```text
-core/
+compute/
 ├── pyproject.toml
 ├── README.md
 ├── src/pacf_core/
@@ -17,9 +17,8 @@ core/
 │   ├── benchmark.py   # 出力同値性・時間・Python割当量の比較
 │   ├── cnf.py         # 保存出力照合・CNF再利用判定・proof整合性検査
 │   ├── stores.py      # SQLite永続Result Store参照実装
-│   ├── causal.py      # 因果DAG・版管理・再計算frontier
 │   ├── locality.py    # Resident Compute Cell・データ移動推定
-│   └── fabric.py      # 総コスト評価・同時実行枠・配置候補選択
+│   └── placement.py   # 総コスト評価・同時実行枠・配置候補選択
 └── tests/
     └── test_core.py  # Compute Core回帰テスト
 ```
@@ -32,7 +31,7 @@ PACFの中心目的に対する直接効果、後続機能の依存関係、誤�
 |---|---|---|
 | 最優先 | CNFの保守的な再利用判定 | 不要な計算を省くPACFの中核。誤った再利用は正しさを壊すためfail-closedが必須 |
 | 最優先 | 総コスト評価と資源制約 | 計算時間だけ速くても、転送・同期・待ち時間・電力で全体が悪化する可能性がある |
-| 最優先 | Causal Data Fabric / Recompute Frontier | 変更の影響範囲を把握し、無関係な処理の再計算を避ける基礎 |
+| 高 | Causal Foundationとの連携 | 検証済みImpact RadiusとRecompute Frontierを利用し、再計算範囲を保守的に決める |
 | 高 | Resident Compute Cell / Movement Budget | 不要なデータ移動を減らすが、転送コストも明示して配置を比較する |
 | 高 | 協調キャンセル・期限 | 古い/不要な計算が資源を占有し続けることを防ぐ。基準実行経路の制御契約にもなる |
 
@@ -48,9 +47,9 @@ PACFの中心目的に対する直接効果、後続機能の依存関係、誤�
 8. **基準経路を残す。** 最適化が不明・失敗・期限切れなら、EXACT基準計算に戻すか安全に停止します。
 9. **改善は可逆的に。** AICの学習結果は提案です。独立した検証なしに本番経路を書き換えません。
 
-## 3-Core共通基盤との接続
+## 共通インターフェースとの接続
 
-Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来利用する構造化テレメトリを出力します。`BaselineExecutor` に `TelemetrySink` を渡すと、成功・失敗・キャンセル・期限超過を含むイベントを出力します。現在測定できない転送量・ピークメモリ・エネルギーは推測せず、unknownとして別扱いします。v1.0 TelemetryEventへ出力するのは既存の標準フィールドで、拡張コスト内訳はExecutionResult.measurementsに保持します。テレメトリの出力失敗は計算結果や失敗原因を上書きしません。
+Compute Coreは共通の `interface/protocol/` パッケージを通じて、AICが将来利用する構造化テレメトリを出力します。`BaselineExecutor` に `TelemetrySink` を渡すと、成功・失敗・キャンセル・期限超過を含むイベントを出力します。現在測定できない転送量・ピークメモリ・エネルギーは推測せず、unknownとして別扱いします。v1.0 TelemetryEventへ出力するのは既存の標準フィールドで、拡張コスト内訳はExecutionResult.measurementsに保持します。テレメトリの出力失敗は計算結果や失敗原因を上書きしません。
 
 ## 実装済み基礎
 
@@ -91,10 +90,10 @@ Causal dependency graphs, impact-radius analysis, versioned change events, and r
 
 `BenchmarkHarness`は同じ入力条件でreferenceとcandidateを反復実行し、毎回シリアライズ出力のSHA-256を照合してから時間を比較します。cold-start、median、p95、process CPU time、任意のPython割当ピークを記録します。Python割当量はプロセス全体やGPUメモリの代替ではありません。idle floorは空関数呼び出しの計測値であり、OS上のPACF常駐idle footprintとは区別します。
 
-## AIC / Security Coreとの関係
+## Intelligence Foundation / Trust Foundationとの関係
 
-1. Security Coreが要求境界とホスト由来の権限を検証します。
-2. Compute Coreが契約を検証し、CNF・因果影響・locality・資源コストから計画を選びます。
+1. Trust Foundationが要求境界とホスト由来の権限を検証します。
+2. Compute Coreが契約を検証し、CNF・Causal Foundationから渡された検証済み影響情報・locality・資源コストから計画を選びます。
 3. AICは候補を提案できますが、Compute Coreの契約制約と独立した安全シールドを越えられません。
 4. Compute Coreが実行し、結果の鮮度・完全性・来歴確認を経て公開します。
 5. 不明・期限切れ・不正な計画はEXACT基準経路または安全停止へ戻します。

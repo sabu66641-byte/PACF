@@ -108,7 +108,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Add coordinator epochs/leases, migration, and stale-writer fencing.
 - [ ] Demonstrate net benefit over a stable single-node baseline.
 
-## Phase 8 — Safe self-evolution (Compute Core + AIC)
+## Phase 8 — Safe self-evolution (Compute Foundation + Intelligence Foundation)
 
 - [ ] Generate bounded candidate execution plans from fixed schemas.
 - [ ] Validate via isolated replay, reference comparison, and shadow mode.
@@ -130,7 +130,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Add epoch fencing, idempotency, deduplication, and recovery measurements.
 - [ ] Implement independently authorized host/Security Core recovery adapters and durable audit.
 
-**Current status:** AIC emits bounded proposals only. It does not execute recovery operations or provide production self-healing. Security Core/host authority must independently authorize each side effect.
+**Current status:** Trust Foundation owns the bounded recovery proposal state machine and does not execute production recovery side effects. AIC may provide advisory observations; the host/Trust authority must independently authorize each side effect.
 
 ## Phase 11 — AIC constrained deep reinforcement learning
 
@@ -144,48 +144,48 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 
 ### Phase 11 research extension — Neuro-Symbolic Active World-RL
 
-This extension is subordinate to the Compute Core objective and does not create a fourth Core.
+This extension is subordinate to the Compute Foundation objective and does not create a fifth foundation. AIC sub-stages AIC-S0–AIC-S7 are internal work units, not PACF-wide phase numbers.
 
-**Phase 11.0 — verified evaluation substrate**
+**AIC-S0 — verified evaluation substrate**
 - [x] Compare a candidate only against the same contract and workload identity.
 - [x] Require the upstream Compute Core contract/resource gate and exact output-digest agreement before offline-learning eligibility.
 - [x] Report elapsed-time, process-CPU, transfer-byte, peak-memory, and energy deltas independently; preserve unknown measurements.
 - [x] Provide a Pareto-dominance signal without inventing scalar reward weights.
 - [x] Make full replay-buffer FIFO replacement O(1) while retaining seeded sampling.
 
-**Phase 11.1 — versioned offline dataset**
+**AIC-S1 — versioned offline dataset**
 - [x] Define schema-versioned records with contract/workload/action identity and canonical record digests.
 - [x] Add bounded JSONL import/export, duplicate rejection, explicit record/byte limits, and deterministic workload-family holdout splits.
 - [x] Keep measured outcomes distinct from simulator outcomes and model predictions in the current exact-measurement-only record type.
 - [ ] Add authenticated provenance, durable external storage, retention policy, replay-poisoning controls, and source-separated simulated/model-prediction datasets.
 
 
-**Phase 11.2 — compact world model**
+**AIC-S2 — compact world model**
 - [ ] Predict measured workload state and resource cost with calibrated uncertainty.
 - [ ] Detect out-of-distribution observations and fall back to the deterministic planner.
 - [ ] Demonstrate that model inference cost is lower than the net value it enables.
 
-**Phase 11.3 — causal hypothesis memory**
+**AIC-S3 — causal hypothesis memory**
 - [ ] Store cause/effect candidates with provenance, confidence, version, and validation state.
 - [ ] Test hypotheses using replay or isolated, pre-authorized interventions.
 - [ ] Keep Causal Data Fabric dependency truth and CNF proof obligations independent.
 
-**Phase 11.4 — bounded counterfactual planning**
+**AIC-S4 — bounded counterfactual planning**
 - [ ] Rank a small top-K set of pre-approved plans before attempting tree search.
 - [ ] Add strict candidate, depth, expansion, memory, wall-time, and model-call budgets.
 - [ ] Demonstrate net benefit over top-K and deterministic baselines after all search overhead.
 
-**Phase 11.5 — information-gain curriculum**
+**AIC-S5 — information-gain curriculum**
 - [ ] Measure learning progress/epistemic uncertainty reduction rather than raw prediction error alone.
 - [ ] Keep task utility and intrinsic learning signals separately versioned.
 - [ ] Bound generated task difficulty, compute budget, and curriculum overhead.
 
-**Phase 11.6 — optional language reasoning**
+**AIC-S6 — optional language reasoning**
 - [ ] Add an on-demand LLM adapter for explanations and causal hypotheses only.
 - [ ] Validate structured output, provenance, injection resistance, and strict no-execution authority.
 - [ ] Benchmark its token, latency, memory, and data-transfer overhead.
 
-**Phase 11.7 — offline deep-RL and staged rollout**
+**AIC-S7 — offline deep-RL and staged rollout**
 - [ ] Add an optional trainer for the finite planner action space and versioned model artifacts.
 - [ ] Train offline/replay first; compare with deterministic and non-neural baselines.
 - [ ] Add shadow, bounded canary, rollback, and tests for drift, poisoning, reward hacking, and inference overhead.
@@ -197,7 +197,7 @@ This extension is subordinate to the Compute Core objective and does not create 
 - [ ] Add host-backed identity, durable audit storage, signed artifact provenance, and deployment-level fault injection before production use.
 - [ ] Benchmark import cost, package size, memory, CPU, idle footprint, false positives, and learning quality.
 
-**Current status:** experimental reference package; separate from the complete production Security Core.
+**Current status:** experimental reference package; separate from production Trust Foundation integration.
 
 ## Phase 13 — Trust Foundation: security assurance and adversarial verification
 
