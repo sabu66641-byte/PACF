@@ -19,6 +19,7 @@ adaptive/
 ├── src/pacf_adaptive/
 │   ├── __init__.py
 │   ├── planning.py   # policy interface, action schema, safety shield, replay buffer
+│   ├── evaluation.py # exact-result gate and multi-objective plan comparison
 │   └── recovery.py   # bounded recovery state machine; proposals only
 └── tests/
     └── test_adaptive.py
@@ -35,6 +36,14 @@ AICは `pacf_protocol.TelemetryEvent` を `TelemetryFeatureAdapter` で固定長
 `DeterministicSafetyShield` is independent of the learned policy and reward function. Invalid, ineligible, malformed, or failing policy proposals fall back to `KEEP_BASELINE`. The policy cannot create resources, bypass CNF, change task correctness, expand permissions, or execute commands.
 
 `ReplayBuffer` is a bounded in-memory FIFO experience store with seeded sampling. It is a data foundation only: **no neural network, DQN/PPO optimizer, training loop, model persistence, or trained model is included yet.** Training must be added as an optional, separately evaluated component; the lightweight core has no mandatory ML dependency.
+
+## Neuro-Symbolic Active World-RL research track
+
+The proposal-derived architecture is specified in [NEURO_SYMBOLIC_ACTIVE_WORLD_RL.md](NEURO_SYMBOLIC_ACTIVE_WORLD_RL.md). It extends AIC without changing PACF's priority hierarchy: Compute Core remains the primary computation objective, Security Core remains the independent trust foundation, and AIC remains advisory.
+
+The initial evaluator is exact-only. It admits a candidate to offline learning only when contract identity and workload identity match, the upstream Compute Core contract/resource gate passes, and the output digest matches the deterministic baseline. It returns separate measured savings for elapsed time, process CPU, transfer bytes, memory, and energy. It does not invent scalar reward weights or approve deployment. Unknown counters remain unknown.
+
+World models, causal interventions, MCTS, intrinsic-curiosity curriculum, LLM reasoning, and DQN/PPO training are research stages, not implemented capabilities. Each requires its own resource budget, evidence, and rollback gates.
 
 ## Recovery boundary
 

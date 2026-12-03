@@ -1,6 +1,7 @@
 import unittest
 from pacf_protocol import TelemetryEvent
 from pacf_adaptive import (
+    EvaluationStatus, PlanRunMetrics, evaluate_candidate,
     ActionKind, ConstrainedPlanner, PlannerAction, PlannerObservation, ReplayBuffer,
     ReplayTransition, TelemetryFeatureAdapter, RecoveryAction, RecoveryCoordinator,
     RecoveryEvidence, RecoveryStage,
@@ -134,6 +135,124 @@ class TelemetryAdapterTests(unittest.TestCase):
         observation = TelemetryFeatureAdapter().from_event(event, eligible_resources=("cpu:0",))
         self.assertEqual(observation.features[1:6], (0.0, 0.0, 0.0, 0.0, 0.0))
         self.assertEqual(observation.features[6:11], (0.0, 0.0, 0.0, 0.0, 0.0))
+
+
+
+class EvaluationTests(unittest.TestCase):
+    def _run(self, plan_id, *, elapsed=100.0, cpu=80.0, transfer=4096,
+             memory=8192, energy=4.0, output="c" * 64, workload="b" * 64):
+        return PlanRunMetrics(
+            contract_fingerprint="a" * 64,
+            workload_fingerprint=workload,
+            plan_id=plan_id,
+            output_digest=output,
+            elapsed_ms=elapsed,
+            process_cpu_ms=cpu,
+            transfer_bytes=transfer,
+            peak_memory_bytes=memory,
+            energy_joules=energy,
+        )
+
+    def test_exact_candidate_with_improvements_is_learning_eligible(self):
+        baseline = self._run("baseline")
+        candidate = self._run(
+            "candidate", elapsed=80.0, cpu=60.0, transfer=2048,
+            memory=4096, energy=3.0,
+        )
+        result = evaluate_candidate(
+            baseline, candidate, candidate_within_contract=True,
+        )
+        self.assertEqual(result.status, EvaluationStatus.ELIGIBLE)
+        self.assertTrue(result.learning_eligible)
+        self.assertEqual(result.elapsed_ms_saved, 20.0)
+        self.assertEqual(result.transfer_bytes_saved, 2048)
+        self.assertTrue(result.pareto_dominates_baseline)
+
+    def test_tradeoff_is_not_collapsed_to_a_scalar(self):
+        baseline = self._run("baseline")
+        candidate = self._run("candidate", elapsed=70.0, transfer=8192)
+        result = evaluate_candidate(
+            baseline, candidate, candidate_within_contract=True,
+        )
+        self.assertTrue(result.learning_eligible)
+        self.assertGreater(result.elapsed_ms_saved, 0)
+        self.assertLess(result.transfer_bytes_saved, 0)
+        self.assertFalse(result.pareto_dominates_baseline)
+
+    def test_output_mismatch_is_never_learning_eligible(self):
+        result = evaluate_candidate(
+            self._run("baseline"),
+            self._run("candidate", output="d" * 64),
+            candidate_within_contract=True,
+        )
+        self.assertEqual(result.status, EvaluationStatus.OUTPUT_MISMATCH)
+        self.assertFalse(result.learning_eligible)
+        self.assertIsNone(result.elapsed_ms_saved)
+
+    def test_candidate_outside_contract_is_rejected(self):
+        result = evaluate_candidate(
+            self._run("baseline"), self._run("candidate"),
+            candidate_within_contract=False,
+        )
+        self.assertEqual(result.status, EvaluationStatus.CONTRACT_REJECTED)
+        self.assertFalse(result.learning_eligible)
+
+    def test_contract_and_workload_mismatch_are_rejected(self):
+        baseline = self._run("baseline")
+        wrong_contract = PlanRunMetrics(
+            "e" * 64, "b" * 64, "candidate", "c" * 64, 80.0,
+        )
+        wrong_workload = self._run("candidate", workload="f" * 64)
+        self.assertEqual(
+            evaluate_candidate(baseline, wrong_contract, candidate_within_contract=True).status,
+            EvaluationStatus.CONTRACT_MISMATCH,
+        )
+        self.assertEqual(
+            evaluate_candidate(baseline, wrong_workload, candidate_within_contract=True).status,
+            EvaluationStatus.WORKLOAD_MISMATCH,
+        )
+
+    def test_unknown_metrics_are_not_fabricated(self):
+        baseline = self._run("baseline", transfer=100)
+        candidate = self._run("candidate", elapsed=90.0, transfer=None)
+        result = evaluate_candidate(
+            baseline, candidate, candidate_within_contract=True,
+        )
+        self.assertIsNone(result.transfer_bytes_saved)
+        self.assertFalse(result.pareto_dominates_baseline)
+
+    def test_both_unknown_metrics_do_not_block_elapsed_pareto_comparison(self):
+        baseline = self._run("baseline", transfer=None, memory=None, energy=None)
+        candidate = self._run(
+            "candidate", elapsed=90.0, transfer=None, memory=None, energy=None,
+        )
+        result = evaluate_candidate(
+            baseline, candidate, candidate_within_contract=True,
+        )
+        self.assertTrue(result.pareto_dominates_baseline)
+
+    def test_invalid_run_measurements_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self._run("bad", elapsed=float("nan"))
+        with self.assertRaises(ValueError):
+            self._run("bad", transfer=-1)
+        with self.assertRaises(ValueError):
+            PlanRunMetrics("not-a-digest", "b" * 64, "bad", "c" * 64, 1.0)
+
+
+class ReplayBufferRingTests(unittest.TestCase):
+    def test_full_buffer_overwrites_oldest_and_sampling_is_seeded(self):
+        first = ReplayTransition((1.0,), PlannerAction(ActionKind.KEEP_BASELINE), 1.0, (2.0,), False)
+        second = ReplayTransition((2.0,), PlannerAction(ActionKind.KEEP_BASELINE), 2.0, (3.0,), False)
+        third = ReplayTransition((3.0,), PlannerAction(ActionKind.KEEP_BASELINE), 3.0, (4.0,), False)
+        buffer = ReplayBuffer(capacity=2)
+        buffer.append(first)
+        buffer.append(second)
+        buffer.append(third)
+        sample_a = buffer.sample(2, seed=17)
+        sample_b = buffer.sample(2, seed=17)
+        self.assertEqual(sample_a, sample_b)
+        self.assertCountEqual(sample_a, (second, third))
 
 
 if __name__ == "__main__":

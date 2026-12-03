@@ -148,25 +148,33 @@ class ReplayTransition:
 
 
 class ReplayBuffer:
+    """Bounded FIFO replay with O(1) overwrite after the buffer becomes full."""
+
     def __init__(self, capacity: int = 10_000) -> None:
         if type(capacity) is not int or capacity < 1 or capacity > 1_000_000:
             raise ValueError("capacity must be an integer from 1 to 1,000,000")
         self.capacity = capacity
         self._items: list[ReplayTransition] = []
+        self._next_overwrite = 0
 
     def append(self, transition: ReplayTransition) -> None:
         if not isinstance(transition, ReplayTransition):
             raise TypeError("transition must be ReplayTransition")
-        if len(self._items) == self.capacity:
-            self._items.pop(0)
-        self._items.append(transition)
+        if len(self._items) < self.capacity:
+            self._items.append(transition)
+            return
+        self._items[self._next_overwrite] = transition
+        self._next_overwrite = (self._next_overwrite + 1) % self.capacity
 
     def sample(self, batch_size: int, *, seed: int) -> tuple[ReplayTransition, ...]:
-        if type(batch_size) is not int or batch_size < 1 or batch_size > len(self._items):
+        size = len(self._items)
+        if type(batch_size) is not int or batch_size < 1 or batch_size > size:
             raise ValueError("batch_size must be between 1 and the current buffer size")
         if type(seed) is not int:
             raise TypeError("seed must be an integer")
-        return tuple(random.Random(seed).sample(self._items, batch_size))
+        indices = random.Random(seed).sample(range(size), batch_size)
+        oldest = self._next_overwrite if size == self.capacity else 0
+        return tuple(self._items[(oldest + index) % size] for index in indices)
 
     def __len__(self) -> int:
         return len(self._items)
