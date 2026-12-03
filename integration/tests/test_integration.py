@@ -1,4 +1,6 @@
+import ast
 import unittest
+from pathlib import Path
 
 from pacf_adaptive import ConstrainedPlanner, PlannerAction, ActionKind
 from pacf_core import (
@@ -245,6 +247,44 @@ class ThreeCoreTelemetryTests(unittest.TestCase):
         with self.assertRaises(Exception):
             sink.emit(event)
         self.assertEqual(calls, ["broken", "healthy"])
+
+
+
+class DependencyArchitectureTests(unittest.TestCase):
+    def test_shared_protocol_and_core_dependency_direction_is_acyclic(self):
+        repository = Path(__file__).resolve().parents[2]
+        rules = {
+            "protocol": (
+                repository / "protocol" / "src" / "pacf_protocol",
+                {"pacf_core", "pacf_security", "pacf_adaptive", "pacf_integration"},
+            ),
+            "core": (
+                repository / "core" / "src" / "pacf_core",
+                {"pacf_security", "pacf_adaptive", "pacf_integration"},
+            ),
+            "security": (
+                repository / "security" / "src" / "pacf_security",
+                {"pacf_core", "pacf_adaptive", "pacf_integration"},
+            ),
+            "adaptive": (
+                repository / "adaptive" / "src" / "pacf_adaptive",
+                {"pacf_core", "pacf_security", "pacf_integration"},
+            ),
+        }
+        for package, (source_root, forbidden) in rules.items():
+            for source in source_root.rglob("*.py"):
+                tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+                imported = set()
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imported.update(alias.name.split(".", 1)[0] for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom) and node.module:
+                        imported.add(node.module.split(".", 1)[0])
+                with self.subTest(package=package, source=str(source.relative_to(repository))):
+                    self.assertFalse(
+                        imported & forbidden,
+                        msg=f"{package} violates the one-way Core dependency rule: {sorted(imported & forbidden)}",
+                    )
 
 
 if __name__ == "__main__":
