@@ -72,6 +72,7 @@ class ExecutionResult(Generic[T]):
     output: T
     elapsed_seconds: float
     execution_mode: str = "baseline_exact"
+    measurements: MeasurementSnapshot | None = None
 
 
 class BaselineExecutor:
@@ -140,6 +141,8 @@ class BaselineExecutor:
         outcome = "completed"
         measurement_token: object | None = None
         measurement_started = False
+        measurements: MeasurementSnapshot | None = None
+        elapsed_seconds = 0.0
         try:
             effective_context.checkpoint()
             if self.measurement_provider is not None:
@@ -151,8 +154,7 @@ class BaselineExecutor:
                     measurement_started = False
             output = operation(effective_context)
             effective_context.checkpoint()
-            return ExecutionResult(contract.task_id, contract.semantic_version,
-                                   contract.fingerprint, output, monotonic() - started)
+            elapsed_seconds = monotonic() - started
         except ExecutionCancelled:
             outcome = "cancelled"
             raise
@@ -163,7 +165,6 @@ class BaselineExecutor:
             outcome = "failed"
             raise
         finally:
-            measurements = None
             if measurement_started and self.measurement_provider is not None:
                 try:
                     observed = self.measurement_provider.finish(measurement_token)
@@ -176,6 +177,10 @@ class BaselineExecutor:
                 contract, correlation_id, started_wall,
                 (monotonic() - started) * 1000.0, outcome, measurements,
             )
+        return ExecutionResult(
+            contract.task_id, contract.semantic_version, contract.fingerprint,
+            output, elapsed_seconds, measurements=measurements,
+        )
 
     def _emit_telemetry(
         self, contract: ComputationContract, correlation_id: str,

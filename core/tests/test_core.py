@@ -440,6 +440,9 @@ class MeasurementAndBenchmarkTests(unittest.TestCase):
                 return MeasurementSnapshot(
                     compute_ms=2.5, transfer_bytes=64, queue_wait_ms=0.2,
                     peak_memory_bytes=1024, energy_joules=None,
+                    synchronization_ms=0.1, contention_ms=0.05,
+                    memory_pressure_ms=0.2, planning_overhead_ms=0.03,
+                    pacf_active_overhead_ms=0.04, pacf_idle_overhead_ms=0.01,
                 )
 
         provider = Provider()
@@ -457,6 +460,12 @@ class MeasurementAndBenchmarkTests(unittest.TestCase):
         self.assertEqual(event.queue_wait_ms, 0.2)
         self.assertEqual(event.peak_memory_bytes, 1024)
         self.assertIsNone(event.energy_joules)
+        self.assertEqual(result.measurements.synchronization_ms, 0.1)
+        self.assertEqual(result.measurements.contention_ms, 0.05)
+        self.assertEqual(result.measurements.memory_pressure_ms, 0.2)
+        self.assertEqual(result.measurements.planning_overhead_ms, 0.03)
+        self.assertEqual(result.measurements.pacf_active_overhead_ms, 0.04)
+        self.assertEqual(result.measurements.pacf_idle_overhead_ms, 0.01)
         self.assertEqual(provider.assert_token, "token")
 
     def test_measurement_provider_failure_does_not_change_computation(self):

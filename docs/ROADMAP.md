@@ -32,7 +32,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Add cooperative cancellation and monotonic-deadline checkpoints to the baseline execution API.
 - [x] Enforce the stricter of max_compute_seconds, max_total_seconds, and a caller-supplied earlier deadline in the baseline execution path.
 - [x] Model eligible logical resources and choose a feasible single-resource plan under compute, total-time, memory, transfer, energy, and concurrency limits.
-- [x] Define a host measurement-provider contract with unknown values preserved as `None`; execution telemetry consumes the supported v1 metrics.
+- [x] Define a host measurement-provider contract for compute/transfer/queue/memory/energy plus synchronization/contention/memory-pressure/planning and PACF active/idle overhead; unknown values stay `None`.
 - [x] Add a dependency-free benchmark harness that checks exact serialized output equality while recording first-call latency, median, p95, process CPU, and optional Python-allocation peak.
 - [x] Define the host execution adapter contract, including resource capabilities, isolation boundary, hard-cancel declaration, metrics, and concurrency.
 - [x] Add the reference three-Core composition and message-routing layer without adding a fourth Core.

@@ -50,7 +50,7 @@ PACFの中心目的に対する直接効果、後続機能の依存関係、誤�
 
 ## 3-Core共通基盤との接続
 
-Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来利用する構造化テレメトリを出力します。`BaselineExecutor` に `TelemetrySink` を渡すと、成功・失敗・キャンセル・期限超過を含むイベントを出力します。現在測定できない転送量・ピークメモリ・エネルギーは推測せず、unknownとして別扱いします。テレメトリの出力失敗は計算結果や失敗原因を上書きしません。
+Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来利用する構造化テレメトリを出力します。`BaselineExecutor` に `TelemetrySink` を渡すと、成功・失敗・キャンセル・期限超過を含むイベントを出力します。現在測定できない転送量・ピークメモリ・エネルギーは推測せず、unknownとして別扱いします。v1.0 TelemetryEventへ出力するのは既存の標準フィールドで、拡張コスト内訳はExecutionResult.measurementsに保持します。テレメトリの出力失敗は計算結果や失敗原因を上書きしません。
 
 ## 実装済み基礎
 
@@ -89,7 +89,7 @@ Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来�
 
 ### 測定・ベンチマーク基盤
 
-`MeasurementProvider`はhost/backendが実際に観測したcompute time、transfer bytes、queue wait、peak memory、energyを返すための差し込み契約です。未対応・取得失敗の値は`None`のまま扱い、計算結果には影響させません。既定のPython経路はハードウェアカウンターを捏造しません。
+`MeasurementProvider`はhost/backendが実際に観測したcompute time、transfer bytes、queue wait、peak memory、energyに加え、synchronization、contention、memory pressure、planning、PACF active/idle overheadを返すための差し込み契約です。未対応・取得失敗の値は`None`のまま扱い、計算結果には影響させません。既定のPython経路はハードウェアカウンターを捏造しません。
 
 `BenchmarkHarness`は同じ入力条件でreferenceとcandidateを反復実行し、毎回シリアライズ出力のSHA-256を照合してから時間を比較します。cold-start、median、p95、process CPU time、任意のPython割当ピークを記録します。Python割当量はプロセス全体やGPUメモリの代替ではありません。idle floorは空関数呼び出しの計測値であり、OS上のPACF常駐idle footprintとは区別します。
 

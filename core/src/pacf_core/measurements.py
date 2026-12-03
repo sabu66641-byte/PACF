@@ -14,9 +14,19 @@ class MeasurementSnapshot:
     queue_wait_ms: float | None = None
     peak_memory_bytes: int | None = None
     energy_joules: float | None = None
+    synchronization_ms: float | None = None
+    contention_ms: float | None = None
+    memory_pressure_ms: float | None = None
+    planning_overhead_ms: float | None = None
+    pacf_active_overhead_ms: float | None = None
+    pacf_idle_overhead_ms: float | None = None
 
     def __post_init__(self) -> None:
-        for name in ("compute_ms", "queue_wait_ms", "energy_joules"):
+        for name in (
+            "compute_ms", "queue_wait_ms", "energy_joules",
+            "synchronization_ms", "contention_ms", "memory_pressure_ms",
+            "planning_overhead_ms", "pacf_active_overhead_ms", "pacf_idle_overhead_ms",
+        ):
             value = getattr(self, name)
             if value is not None and (
                 type(value) not in (int, float) or not math.isfinite(value) or value < 0
@@ -31,8 +41,10 @@ class MeasurementSnapshot:
 class MeasurementProvider(Protocol):
     """Host/backend adapter contract for real counters and platform-specific metrics.
 
-    begin() returns an opaque token. finish(token) must report only observed values.
-    Providers must be non-blocking or account for their own overhead separately.
+    Optional timing components cover compute, queue, synchronization, contention,
+    memory pressure, planning, and PACF active/idle overhead. Hardware providers may
+    also report transferred bytes, peak memory, and energy. Unknown values stay None.
+    begin() returns an opaque token; finish(token) reports observed values only.
     """
     def begin(self) -> object: ...
     def finish(self, token: object) -> MeasurementSnapshot: ...
