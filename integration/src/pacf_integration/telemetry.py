@@ -1,7 +1,7 @@
 """Telemetry fan-out and the optional Compute-to-AIC protocol bridge."""
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Callable, Protocol
 
 from pacf_adaptive import (
     ConstrainedPlanner, PlannerDecision, TelemetryFeatureAdapter,
@@ -68,7 +68,7 @@ class AdaptiveTelemetryEndpoint:
         planner: ConstrainedPlanner,
         *,
         eligible_resources: tuple[str, ...] = (),
-        on_decision: callable | None = None,
+        on_decision: Callable[[PlannerDecision], None] | None = None,
     ) -> None:
         if not isinstance(planner, ConstrainedPlanner):
             raise TypeError("planner must be a ConstrainedPlanner")

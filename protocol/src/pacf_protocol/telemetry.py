@@ -200,7 +200,12 @@ class SQLiteTelemetrySink:
             ).fetchall()
         stored: list[StoredTelemetry] = []
         for row_sequence, payload, stored_size in rows:
-            if not isinstance(payload, bytes) or type(stored_size) is not int or stored_size != len(payload):
+            if (
+                not isinstance(payload, bytes)
+                or type(stored_size) is not int
+                or stored_size != len(payload)
+                or stored_size > self.max_event_bytes
+            ):
                 raise ValueError("telemetry storage integrity check failed")
             decoded = decode_record(payload)
             if not isinstance(decoded, TelemetryEvent):
