@@ -7,7 +7,7 @@ from pacf_core import (
 from pacf_protocol import CoreId, MessageEnvelope, MessageType, TelemetryEvent, InMemoryTelemetrySink
 from pacf_security import (
     AdmissionController, CapabilityGrant, HostCallerContext, RequestEnvelope,
-    RiskReviewRequired,
+    RiskReviewRequired, HostPermissionVerifier,
 )
 from pacf_integration import (
     AdaptiveTelemetryEndpoint, BaselineHostAdapter, ComputeTelemetryToAIC,
@@ -76,6 +76,73 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(RiskReviewRequired):
             runtime.execute(
                 self.request, self.contract, lambda: calls.append("run"), now=10.0
+            )
+        self.assertEqual(calls, [])
+
+    def test_host_verified_permission_token_runs_only_after_verification(self):
+        from pacf_protocol import PermissionTokenRef
+
+        class Verifier:
+            def __init__(self, allowed=True):
+                self.allowed = allowed
+                self.calls = 0
+            def verify(self, token, caller, envelope, *, now):
+                self.calls += 1
+                return self.allowed
+
+        verifier = Verifier()
+        runtime = PACFRuntime(
+            AdmissionController(), self.identity, BaselineHostAdapter(),
+            permission_verifier=verifier,
+        )
+        token = PermissionTokenRef(
+            "token-1", "host-issuer", "principal:test", ("compute.run",),
+            "host:python", 90.0, "signature-ref-1",
+        )
+        calls = []
+        receipt = runtime.execute(
+            self.request, self.contract, lambda: calls.append("executed") or 42,
+            now=10.0, permission_token=token,
+        )
+        self.assertEqual(receipt.result.output, 42)
+        self.assertEqual(calls, ["executed"])
+        self.assertEqual(verifier.calls, 1)
+
+    def test_permission_token_without_host_verifier_fails_closed(self):
+        from pacf_protocol import PermissionTokenRef
+
+        token = PermissionTokenRef(
+            "token-1", "host-issuer", "principal:test", ("compute.run",),
+            "host:python", 90.0, "signature-ref-1",
+        )
+        calls = []
+        with self.assertRaises(PermissionError):
+            self.runtime.execute(
+                self.request, self.contract, lambda: calls.append("executed"),
+                now=10.0, permission_token=token,
+            )
+        self.assertEqual(calls, [])
+
+    def test_rejected_host_permission_token_never_runs_operation(self):
+        from pacf_protocol import PermissionTokenRef
+
+        class Verifier:
+            def verify(self, token, caller, envelope, *, now):
+                return False
+
+        runtime = PACFRuntime(
+            AdmissionController(), self.identity, BaselineHostAdapter(),
+            permission_verifier=Verifier(),
+        )
+        token = PermissionTokenRef(
+            "token-1", "host-issuer", "principal:test", ("compute.run",),
+            "host:python", 90.0, "signature-ref-1",
+        )
+        calls = []
+        with self.assertRaises(PermissionError):
+            runtime.execute(
+                self.request, self.contract, lambda: calls.append("executed"),
+                now=10.0, permission_token=token,
             )
         self.assertEqual(calls, [])
 

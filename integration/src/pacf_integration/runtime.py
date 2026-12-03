@@ -7,8 +7,10 @@ from typing import Callable, Generic, Protocol, TypeVar
 
 from pacf_core import ComputationContract, ExecutionContext, ExecutionResult
 from pacf_security import (
-    AdmittedRequest, AdmissionController, HostIdentityProvider, RequestEnvelope,
+    AdmittedRequest, AdmissionController, HostIdentityProvider,
+    HostPermissionVerifier, RequestEnvelope,
 )
+from pacf_protocol import PermissionTokenRef
 
 T = TypeVar("T")
 _TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$")
@@ -86,6 +88,8 @@ class PACFRuntime:
         admission: AdmissionController,
         identity_provider: HostIdentityProvider,
         execution_adapter: HostExecutionAdapter,
+        *,
+        permission_verifier: HostPermissionVerifier | None = None,
     ) -> None:
         if not isinstance(admission, AdmissionController):
             raise TypeError("admission must be an AdmissionController")
@@ -98,9 +102,14 @@ class PACFRuntime:
         capabilities = getattr(execution_adapter, "capabilities", None)
         if not isinstance(capabilities, HostAdapterCapabilities):
             raise TypeError("execution_adapter must expose HostAdapterCapabilities")
+        if permission_verifier is not None and not callable(
+            getattr(permission_verifier, "verify", None)
+        ):
+            raise TypeError("permission_verifier must implement verify(token, caller, envelope, now=...)")
         self.admission = admission
         self.identity_provider = identity_provider
         self.execution_adapter = execution_adapter
+        self.permission_verifier = permission_verifier
 
     def execute(
         self,
@@ -110,6 +119,7 @@ class PACFRuntime:
         *,
         now: float,
         context: ExecutionContext | None = None,
+        permission_token: PermissionTokenRef | None = None,
     ) -> ExecutionReceipt[T]:
         if not isinstance(envelope, RequestEnvelope):
             raise TypeError("envelope must be a validated RequestEnvelope")
@@ -118,9 +128,17 @@ class PACFRuntime:
         if not callable(operation):
             raise TypeError("operation must be trusted callable application code")
 
-        admitted = self.admission.admit(
-            envelope, self.identity_provider, now=now
-        )
+        if permission_token is None:
+            admitted = self.admission.admit(
+                envelope, self.identity_provider, now=now
+            )
+        else:
+            if self.permission_verifier is None:
+                raise PermissionError("no trusted host PermissionTokenVerifier is configured")
+            admitted = self.admission.admit_with_token(
+                envelope, permission_token, self.identity_provider,
+                self.permission_verifier, now=now,
+            )
         capabilities = self.execution_adapter.capabilities
         if admitted.authorized_resource not in capabilities.resources:
             raise PermissionError("authorized resource is not supported by the selected host adapter")
