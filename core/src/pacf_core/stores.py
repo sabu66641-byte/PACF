@@ -13,6 +13,7 @@ from .contracts import InputVersion
 _MAX_RESULT_BYTES = 1024 * 1024 * 1024
 _MAX_TOTAL_BYTES = 4 * 1024 * 1024 * 1024
 _MAX_RECORD_METADATA_BYTES = 1024 * 1024
+_MAX_TOTAL_METADATA_BYTES = 256 * 1024 * 1024
 _RECORD_KEYS = {
     "result_id", "task_id", "semantic_version", "contract_fingerprint",
     "inputs", "produced_at", "valid_until", "output_digest",
@@ -88,6 +89,7 @@ class SQLiteResultStore:
         *,
         max_result_bytes: int = 16 * 1024 * 1024,
         max_total_bytes: int = 256 * 1024 * 1024,
+        max_total_metadata_bytes: int = 256 * 1024 * 1024,
     ) -> None:
         if not isinstance(database, (str, Path)):
             raise TypeError("database must be a path string or pathlib.Path")
@@ -102,11 +104,17 @@ class SQLiteResultStore:
             raise ValueError("max_total_bytes must be an integer from 1 byte to 4 GiB")
         if max_result_bytes > max_total_bytes:
             raise ValueError("max_result_bytes cannot exceed max_total_bytes")
+        if (
+            type(max_total_metadata_bytes) is not int
+            or not 1 <= max_total_metadata_bytes <= _MAX_TOTAL_BYTES
+        ):
+            raise ValueError("max_total_metadata_bytes must be an integer from 1 byte to 4 GiB")
 
         self.database = database_path
         self.capacity = capacity
         self.max_result_bytes = max_result_bytes
         self.max_total_bytes = max_total_bytes
+        self.max_total_metadata_bytes = max_total_metadata_bytes
         self._lock = RLock()
         self._closed = False
         self._connection = sqlite3.connect(
@@ -181,14 +189,20 @@ class SQLiteResultStore:
                 ).fetchone()
                 if exists is not None:
                     raise KeyError("result_id already exists; result records are immutable")
-                count, total_bytes = self._connection.execute(
-                    "SELECT COUNT(*), COALESCE(SUM(output_size), 0) "
-                    "FROM pacf_result_store_records"
+                count, total_bytes, total_metadata_bytes = self._connection.execute(
+                    """
+                    SELECT COUNT(*), COALESCE(SUM(output_size), 0),
+                           COALESCE(SUM(length(record_json)), 0)
+                    FROM pacf_result_store_records
+                    """
                 ).fetchone()
                 if count >= self.capacity:
                     raise OverflowError("result store entry capacity reached; no records were evicted")
                 if total_bytes + len(output_bytes) > self.max_total_bytes:
-                    raise OverflowError("result store byte capacity reached; no records were evicted")
+                    raise OverflowError("result store output-byte capacity reached; no records were evicted")
+                metadata_size = len(record_json.encode("utf-8"))
+                if total_metadata_bytes + metadata_size > self.max_total_metadata_bytes:
+                    raise OverflowError("result store metadata-byte capacity reached; no records were evicted")
                 self._connection.execute(
                     """
                     INSERT INTO pacf_result_store_records
@@ -234,6 +248,16 @@ class SQLiteResultStore:
         except (TypeError, ValueError, KeyError, json.JSONDecodeError, OverflowError):
             # Malformed or corrupted rows are never exposed as reusable results.
             return None
+
+    @property
+    def metadata_bytes_used(self) -> int:
+        """Number of serialized result-metadata bytes currently accounted for."""
+        with self._lock:
+            self._ensure_open()
+            row = self._connection.execute(
+                "SELECT COALESCE(SUM(length(record_json)), 0) FROM pacf_result_store_records"
+            ).fetchone()
+            return int(row[0])
 
     @property
     def bytes_used(self) -> int:

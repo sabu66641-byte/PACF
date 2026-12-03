@@ -220,6 +220,18 @@ class CNFTests(unittest.TestCase):
                 self.assertEqual(len(store), 1)
                 self.assertEqual(store.bytes_used, len(self.output_bytes))
 
+    def test_sqlite_store_enforces_aggregate_metadata_budget(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            with SQLiteResultStore(
+                database, capacity=2, max_total_metadata_bytes=1
+            ) as store:
+                with self.assertRaises(OverflowError):
+                    store.put(self.result, self.output_bytes)
+                self.assertEqual(len(store), 0)
+                self.assertEqual(store.bytes_used, 0)
+                self.assertEqual(store.metadata_bytes_used, 0)
+
     def test_sqlite_store_rejects_duplicate_ids_and_closed_access(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "results.sqlite3"

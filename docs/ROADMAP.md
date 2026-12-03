@@ -45,7 +45,7 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [ ] Bind proof issuance and output-byte verification to an authenticated, trusted persistent store and independently trusted checker.
 - [ ] Add signed provenance, durable invalidation, and adversarial full-recompute-oracle tests.
 
-**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. Both process-local and SQLite-backed stores enforce entry and output-byte budgets (16 MiB per result and 256 MiB total by default), reject overwrites, and do not silently evict. SQLite provides durability and transactional consistency, not authentication: the database is not signed or encrypted and is not a trusted provenance anchor. The unkeyed proof digest is not a signature or formal proof; authenticated provenance and independent verification remain open.
+**Current status:** conservative local reference logic verifies actual output bytes before reuse and returns the same verified bytes to the caller. Both process-local and SQLite-backed stores enforce entry and output-byte budgets (16 MiB per result and 256 MiB total by default), reject overwrites, and do not silently evict. SQLite also caps serialized metadata at 1 MiB per result and 256 MiB in aggregate by default. SQLite provides durability and transactional consistency, not authentication: the database is not signed or encrypted and is not a trusted provenance anchor. The unkeyed proof digest is not a signature or formal proof; authenticated provenance and independent verification remain open.
 
 ## Phase 2 — Causal Data Fabric
 
