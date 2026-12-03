@@ -13,7 +13,7 @@ core/
 ├── src/pacf_core/
 │   ├── contracts.py   # 計算契約・入力バージョン・資源予算
 │   ├── execution.py   # EXACT基準経路・協調キャンセル・期限チェック・テレメトリ
-│   ├── cnf.py         # 再利用判断・出力ダイジェスト・proof整合性検査
+│   ├── cnf.py         # 保存出力照合・CNF再利用判定・proof整合性検査
 │   ├── causal.py      # 因果DAG・版管理・再計算frontier
 │   ├── locality.py    # Resident Compute Cell・データ移動推定
 │   └── fabric.py      # 総コスト評価・同時実行枠・配置候補選択
@@ -47,7 +47,7 @@ PACFの中心目的に対する直接効果、後続機能の依存関係、誤�
 
 ## 3-Core共通基盤との接続
 
-Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来利用する構造化テレメトリを出力します。`BaselineExecutor` に `TelemetrySink` を渡すと、成功・失敗・キャンセルを含むイベントを出力します。現在測定できない転送量・ピークメモリ・エネルギーは推測せず、0またはunknownとして区別します。テレメトリの出力失敗は計算結果や失敗原因を上書きしません。
+Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来利用する構造化テレメトリを出力します。`BaselineExecutor` に `TelemetrySink` を渡すと、成功・失敗・キャンセル・期限超過を含むイベントを出力します。現在測定できない転送量・ピークメモリ・エネルギーは推測せず、unknownとして別扱いします。テレメトリの出力失敗は計算結果や失敗原因を上書きしません。
 
 ## 実装済み基礎
 
@@ -57,9 +57,11 @@ Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来�
 
 ### CNF — Computational Necessity Field
 
-`cnf.py`は既存結果を再利用できるか検査します。タスク意味、契約fingerprint、全入力バージョン、有効期限に加え、シリアライズ済み出力bytesのSHA-256ダイジェストをproof recordに結び付けます。ダイジェストの生成には`sha256_output_digest()`を使えます。
+`cnf.py`は既存結果を再利用できるか検査します。タスク意味、契約fingerprint、全入力バージョン、有効期限に加え、シリアライズ済み出力bytesのSHA-256ダイジェストをproof recordに結び付けます。
 
-入力が不明・不一致、結果が期限切れ、出力ダイジェストがない/不一致、proofが壊れている場合は`EXECUTE_EXACT`へ戻します。**現在のproofはローカルなメタデータ整合性レコードであり、署名や認証済みproofではありません。** ダイジェストの実データ照合は、将来の信頼できる結果ストア/ホストアダプター側で行う必要があります。永続化、独立した信頼済みchecker、署名付きprovenanceは未実装です。
+再利用時には、**実際のserialized output bytesを渡し、そのダイジェストがResultRecordと一致すること**が必要です。メタデータだけを渡した再利用は拒否し、`EXECUTE_EXACT`へ戻します。`InMemoryResultStore`は容量上限、重複IDの拒否、保存時と読み出し時のダイジェスト照合を備える参照実装です。出力バイト列もCNFの成功結果に返すため、呼び出し側は検証した同じデータを使用できます。
+
+**このResult Storeはプロセス内メモリの参照実装であり、永続化・アクセス制御・署名・認証済みprovenanceを提供しません。** Proof digestもローカル整合性レコードであり、署名や形式証明ではありません。信頼できる永続ストアと独立したcheckerは未実装です。
 
 ### Causal Data Fabric / Recompute Frontier
 
@@ -77,9 +79,9 @@ Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来�
 
 ### Baseline Executor / Cooperative Cancellation
 
-`execution.py`は`EXACT`専用の基準実行経路に協調キャンセルと単調時計ベースのdeadlineを追加します。長時間処理は`execute_cooperative()`に`ExecutionContext`を受け取り、安全な地点で`checkpoint()`を呼ぶ必要があります。通常の`execute()`でも開始前・完了後に期限を検査します。
+`execution.py`は`EXACT`専用の基準実行経路に協調キャンセルと単調時計ベースのdeadlineを追加します。契約の`max_compute_seconds`と`max_total_seconds`のうち短い方が実行期限になります。呼び出し側からより短いdeadlineが渡された場合は、その期限も優先します。
 
-**任意のPython関数を強制終了させる機能ではありません。** 協調checkpointを呼ばないblocking処理は途中停止できず、終了後に期限超過が検出されます。強制キャンセルは将来の隔離されたhost/runtime adapterで実装する必要があります。
+長時間処理は`execute_cooperative()`に`ExecutionContext`を受け取り、安全な地点で`checkpoint()`を呼ぶ必要があります。**任意のPython関数を強制終了させる機能ではありません。** 協調checkpointを呼ばないblocking処理は途中停止できず、終了後に期限超過が検出されます。強制キャンセルは将来の隔離されたhost/runtime adapterで実装する必要があります。
 
 ## AIC / Security Coreとの関係
 
@@ -93,6 +95,7 @@ Compute Coreは共通の `protocol/` パッケージを通じて、AICが将来�
 
 ```bash
 cd core
+python -m pip install --no-deps -e ../protocol
 python -m pip install -e .
 python -m compileall -q src tests
 python -X faulthandler -m unittest discover -s tests -v
