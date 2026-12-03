@@ -110,7 +110,13 @@ class BaselineExecutor:
 
         started = monotonic()
         started_wall = time()
-        budget_deadline = started + contract.resource_budget.max_compute_seconds
+        budget = contract.resource_budget
+        # In this baseline path, time inside the operation is wall-clock execution time.
+        # Placement accounts for estimated transfer/queue/planning costs separately.
+        deadlines = [started + budget.max_compute_seconds]
+        if budget.max_total_seconds is not None:
+            deadlines.append(started + budget.max_total_seconds)
+        budget_deadline = min(deadlines)
         if context is None:
             effective_context = ExecutionContext(deadline_at=budget_deadline)
         else:
