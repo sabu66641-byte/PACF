@@ -45,6 +45,8 @@ The initial evaluator is exact-only. It admits a candidate to offline learning o
 
 World models, causal interventions, MCTS, intrinsic-curiosity curriculum, LLM reasoning, and DQN/PPO training are research stages, not implemented capabilities. Each requires its own resource budget, evidence, and rollback gates.
 
+The offline dataset stores only bounded fingerprints, finite action identifiers, and exact-result measurements. It supports canonical JSONL export/import with schema version and record digest, explicit record/byte limits, duplicate rejection, and deterministic workload-family holdout splits. The included store is in-memory: JSONL must be exported to a separately managed durable store for persistence. Hashes detect accidental or unsophisticated tampering, not an attacker with the ability to rewrite both records and hashes; signed provenance remains future work.
+
 ## Recovery boundary
 
 `RecoveryCoordinator` implements a bounded state machine and emits `RecoveryProposal` values. It does not fence processes, restore files, restart services, promote artifacts, or call a shell. Every side effect requires an independent Security Core/host adapter with its own authorization and artifact verification.

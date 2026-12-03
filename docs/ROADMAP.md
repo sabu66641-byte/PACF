@@ -152,9 +152,11 @@ This extension is subordinate to the Compute Core objective and does not create 
 - [x] Make full replay-buffer FIFO replacement O(1) while retaining seeded sampling.
 
 **Phase 11.1 — versioned offline dataset**
-- [ ] Define provenance-aware dataset records, action/version identity, deduplication, bounded storage, and workload-family holdouts.
-- [ ] Separate measured outcomes from simulator outcomes and model predictions.
-- [ ] Define retention, integrity, and replay-poisoning controls.
+- [x] Define schema-versioned records with contract/workload/action identity and canonical record digests.
+- [x] Add bounded JSONL import/export, duplicate rejection, explicit record/byte limits, and deterministic workload-family holdout splits.
+- [x] Keep measured outcomes distinct from simulator outcomes and model predictions in the current exact-measurement-only record type.
+- [ ] Add authenticated provenance, durable external storage, retention policy, replay-poisoning controls, and source-separated simulated/model-prediction datasets.
+
 
 **Phase 11.2 — compact world model**
 - [ ] Predict measured workload state and resource cost with calibrated uncertainty.

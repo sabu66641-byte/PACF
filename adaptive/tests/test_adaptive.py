@@ -1,7 +1,7 @@
 import unittest
 from pacf_protocol import TelemetryEvent
 from pacf_adaptive import (
-    EvaluationStatus, PlanRunMetrics, evaluate_candidate,
+    EvaluationStatus, PlanRunMetrics, evaluate_candidate, OfflineDataset, OfflineSample,
     ActionKind, ConstrainedPlanner, PlannerAction, PlannerObservation, ReplayBuffer,
     ReplayTransition, TelemetryFeatureAdapter, RecoveryAction, RecoveryCoordinator,
     RecoveryEvidence, RecoveryStage,
@@ -253,6 +253,87 @@ class ReplayBufferRingTests(unittest.TestCase):
         sample_b = buffer.sample(2, seed=17)
         self.assertEqual(sample_a, sample_b)
         self.assertCountEqual(sample_a, (second, third))
+
+
+
+class OfflineDatasetTests(unittest.TestCase):
+    def _sample(self, index=0, *, family=None, elapsed=90.0, output="c" * 64):
+        baseline = PlanRunMetrics(
+            "a" * 64, "b" * 64, "baseline", "c" * 64, 100.0,
+            80.0, 4096, 8192, 4.0,
+        )
+        candidate = PlanRunMetrics(
+            "a" * 64, "b" * 64, "candidate-" + str(index), output, elapsed,
+            70.0, 2048, 4096, 3.0,
+        )
+        return OfflineSample(
+            workload_group_fingerprint=family or (format(index + 1, "064x")),
+            action_id="action-" + str(index),
+            baseline=baseline,
+            candidate=candidate,
+        )
+
+    def test_sample_roundtrip_and_digest(self):
+        sample = self._sample()
+        restored = OfflineSample.from_json(sample.to_json())
+        self.assertEqual(restored, sample)
+        self.assertEqual(restored.sample_id, sample.sample_id)
+
+    def test_sample_rejects_incorrect_result(self):
+        with self.assertRaises(ValueError):
+            self._sample(output="d" * 64)
+
+    def test_dataset_jsonl_roundtrip_and_deduplication(self):
+        dataset = OfflineDataset()
+        sample = self._sample()
+        dataset.append(sample)
+        restored = OfflineDataset.from_jsonl(dataset.to_jsonl())
+        self.assertEqual(len(restored), 1)
+        self.assertEqual(restored.to_jsonl(), dataset.to_jsonl())
+        with self.assertRaises(KeyError):
+            dataset.append(sample)
+
+    def test_dataset_bounds_reject_without_eviction(self):
+        dataset = OfflineDataset(max_records=1, max_total_bytes=4096, max_record_bytes=2048)
+        dataset.append(self._sample(0))
+        with self.assertRaises(OverflowError):
+            dataset.append(self._sample(1))
+        self.assertEqual(len(dataset), 1)
+
+    def test_tampered_record_is_rejected(self):
+        import json
+        record = json.loads(self._sample().to_json())
+        record["candidate"]["elapsed_ms"] = 1.0
+        with self.assertRaises(ValueError):
+            OfflineSample.from_json(json.dumps(record, separators=(",", ":"), sort_keys=True))
+
+    def test_workload_families_do_not_cross_dataset_splits(self):
+        dataset = OfflineDataset()
+        for index in range(20):
+            family = format((index // 2) + 100, "064x")
+            dataset.append(self._sample(index, family=family))
+        first = dataset.split(seed="split-v1")
+        second = dataset.split(seed="split-v1")
+        self.assertEqual(
+            tuple(x.sample_id for x in first.train),
+            tuple(x.sample_id for x in second.train),
+        )
+        owners = {}
+        for name, rows in (
+            ("train", first.train), ("validation", first.validation), ("test", first.test)
+        ):
+            for row in rows:
+                previous = owners.setdefault(row.workload_group_fingerprint, name)
+                self.assertEqual(previous, name)
+
+    def test_dataset_rejects_blank_lines_and_bad_split_percentages(self):
+        dataset = OfflineDataset()
+        with self.assertRaises(ValueError):
+            OfflineDataset.from_jsonl("\n")
+        with self.assertRaises(ValueError):
+            dataset.split(seed="x", train_percent=90, validation_percent=10)
+
+
 
 
 if __name__ == "__main__":

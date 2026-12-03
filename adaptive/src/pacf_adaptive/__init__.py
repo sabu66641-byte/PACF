@@ -2,6 +2,7 @@
 from .evaluation import (
     EvaluationStatus, PlanEvaluation, PlanRunMetrics, evaluate_candidate,
 )
+from .dataset import DatasetSplit, OfflineDataset, OfflineSample
 from .planning import (
     ActionKind, ConstrainedPlanner, DeterministicSafetyShield, PlannerAction,
     PlannerDecision, PlannerObservation, ReplayBuffer, ReplayTransition, TelemetryFeatureAdapter,
@@ -12,6 +13,7 @@ from .recovery import (
 
 __all__ = [
     "EvaluationStatus", "PlanEvaluation", "PlanRunMetrics", "evaluate_candidate",
+    "DatasetSplit", "OfflineDataset", "OfflineSample",
     "ActionKind", "ConstrainedPlanner", "DeterministicSafetyShield", "PlannerAction",
     "PlannerDecision", "PlannerObservation", "ReplayBuffer", "ReplayTransition",
     "TelemetryFeatureAdapter", "RecoveryAction", "RecoveryCoordinator", "RecoveryEvidence",
