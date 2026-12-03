@@ -264,7 +264,7 @@ class AutonomousCycleTests(unittest.TestCase):
         )
         self.assertEqual(report.experiences_added, 1)
         self.assertEqual(report.finding, ImprovementFinding.SANDBOX_BUDGET_EXHAUSTED)
-        self.assertTrue(report.decision.used_fallback)
+        self.assertEqual(report.decision.action.kind, ActionKind.KEEP_BASELINE)
 
 
 if __name__ == "__main__":
