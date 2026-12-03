@@ -77,6 +77,17 @@ class CostEstimate:
             or self.energy_joules < 0
         ):
             raise ValueError("energy_joules must be finite and non-negative")
+        try:
+            total = math.fsum((
+                self.compute_seconds, self.transfer_seconds,
+                self.synchronization_seconds, self.contention_seconds,
+                self.planning_overhead_seconds, self.queue_wait_seconds,
+                self.memory_pressure_seconds,
+            ))
+        except OverflowError as exc:
+            raise ValueError("total elapsed cost must remain finite") from exc
+        if not math.isfinite(total):
+            raise ValueError("total elapsed cost must remain finite")
 
     @property
     def total_elapsed_seconds(self) -> float:

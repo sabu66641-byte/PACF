@@ -278,6 +278,14 @@ class ExecutionAndFabricTests(unittest.TestCase):
         with self.assertRaises(NoFeasiblePlanError):
             select_resource(contract, resources, {"cpu": CostEstimate(1.0)})
 
+    def test_cost_estimate_rejects_finite_components_with_infinite_total(self):
+        with self.assertRaises(ValueError):
+            CostEstimate(
+                compute_seconds=1.0,
+                transfer_seconds=1e308,
+                synchronization_seconds=1e308,
+            )
+
 
 class LocalityTests(unittest.TestCase):
     def setUp(self):
