@@ -7,7 +7,7 @@ import re
 from .codec import MAX_WIRE_BYTES, ProtocolRecord
 from .schema import SCHEMA_VERSION
 
-_VERSION = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+_VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 _TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9._:/-]{0,63}$")
 SUPPORTED_RECORD_TYPES = (
     "command_request",

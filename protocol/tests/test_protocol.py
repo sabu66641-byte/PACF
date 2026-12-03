@@ -221,13 +221,17 @@ class TelemetryPersistenceTests(unittest.TestCase):
             path = Path(directory) / "telemetry.sqlite3"
             with SQLiteTelemetrySink(path, capacity=2) as sink:
                 sink.emit(self.event)
+                sink.emit(TelemetryEvent(
+                    "persist-event-2", "request-2", "b" * 64, 11.0, "gpu",
+                    "failed", 7.0, None, None, None, None, None,
+                ))
             with self.assertRaises(ValueError):
-                SQLiteTelemetrySink(path, capacity=0)
+                SQLiteTelemetrySink(path, capacity=1)
 
 
 class CrossLanguageConformanceTests(unittest.TestCase):
     def test_json_schema_matches_python_record_field_sets(self):
-        schema_path = Path(__file__).parent / "schema" / "pacf-protocol-1.0.schema.json"
+        schema_path = Path(__file__).parent.parent / "schema" / "pacf-protocol-1.0.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
         definitions = schema["$defs"]
@@ -253,7 +257,7 @@ class CrossLanguageConformanceTests(unittest.TestCase):
         self.assertEqual(set(mapping), {entry["properties"]["record_type"]["const"] for entry in schema["oneOf"]})
 
     def test_language_neutral_conformance_vectors_decode_and_reencode(self):
-        vector_path = Path(__file__).parent / "conformance" / "v1.0" / "records.jsonl"
+        vector_path = Path(__file__).parent.parent / "conformance" / "v1.0" / "records.jsonl"
         lines = [line for line in vector_path.read_text(encoding="utf-8").splitlines() if line.strip()]
         self.assertEqual(len(lines), 6)
         for line in lines:

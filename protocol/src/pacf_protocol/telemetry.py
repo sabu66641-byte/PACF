@@ -149,6 +149,12 @@ class SQLiteTelemetrySink:
             self._ensure_open()
             self._connection.execute("BEGIN IMMEDIATE")
             try:
+                duplicate = self._connection.execute(
+                    "SELECT 1 FROM pacf_telemetry_events WHERE event_id = ?",
+                    (event.event_id,),
+                ).fetchone()
+                if duplicate is not None:
+                    raise KeyError("telemetry event_id already exists")
                 count, total_bytes = self._connection.execute(
                     "SELECT COUNT(*), COALESCE(SUM(event_size), 0) "
                     "FROM pacf_telemetry_events"
@@ -168,6 +174,9 @@ class SQLiteTelemetrySink:
             except sqlite3.IntegrityError as exc:
                 self._connection.execute("ROLLBACK")
                 raise KeyError("telemetry event_id already exists") from exc
+            except KeyError:
+                self._connection.execute("ROLLBACK")
+                raise
             except Exception:
                 self._connection.execute("ROLLBACK")
                 raise
