@@ -1,8 +1,17 @@
-"""PACF Adaptive Intelligence Core: constrained planning and recovery proposals."""
+"""PACF Intelligence Foundation: bounded, verified adaptive planning."""
 from .evaluation import (
     EvaluationStatus, PlanEvaluation, PlanRunMetrics, evaluate_candidate,
 )
 from .dataset import DatasetSplit, OfflineDataset, OfflineSample
+from .authority import (
+    AIC_AUTONOMOUS_GRANT, AuthorityBudget, AuthorityDecision, AuthorityGrant,
+    Capability, CapabilityAuthority,
+)
+from .autonomy import (
+    AutonomyReport, AutonomousImprovementEngine, ExperimentBudget,
+    ExperimentEvidence, ImprovementFinding, VerifiedEpisodicMemory,
+    VerifiedEpisodicPolicy,
+)
 from .planning import (
     ActionKind, ConstrainedPlanner, DeterministicSafetyShield, PlannerAction,
     PlannerDecision, PlannerObservation, ReplayBuffer, ReplayTransition, TelemetryFeatureAdapter,
@@ -14,5 +23,9 @@ __all__ = [
     "ActionKind", "ConstrainedPlanner", "DeterministicSafetyShield", "PlannerAction",
     "PlannerDecision", "PlannerObservation", "ReplayBuffer", "ReplayTransition",
     "TelemetryFeatureAdapter",
+    "AIC_AUTONOMOUS_GRANT", "AuthorityBudget", "AuthorityDecision", "AuthorityGrant",
+    "Capability", "CapabilityAuthority", "AutonomyReport", "AutonomousImprovementEngine",
+    "ExperimentBudget", "ExperimentEvidence", "ImprovementFinding",
+    "VerifiedEpisodicMemory", "VerifiedEpisodicPolicy",
 ]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

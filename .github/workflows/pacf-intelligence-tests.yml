@@ -35,3 +35,5 @@ jobs:
           PYTHONDEVMODE: "1"
           PYTHONMALLOC: debug
         run: python -X faulthandler -m unittest discover -s tests -v
+      - name: Compare sample efficiency and generalization
+        run: python benchmarks/benchmark_autonomy.py
