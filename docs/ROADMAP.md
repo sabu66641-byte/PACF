@@ -15,10 +15,14 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Emit baseline execution telemetry from Compute Core and expose a bounded AIC feature adapter.
 - [x] Add an optional Security Core risk-scorer plugin interface and a deterministic low-risk placeholder.
 - [x] Add a strict, deterministic, bounded JSON wire codec with explicit record types, schema-version checks, and a maximum nesting depth.
-- [ ] Add compatibility negotiation, cross-language schema generation/conformance, trusted token signature verification, durable telemetry export, and measured hardware counters.
+- [x] Add exact schema-version negotiation and capability/record-type intersection.
+- [x] Publish a language-neutral JSON Schema and versioned conformance vectors for all six wire record types.
+- [x] Add a bounded SQLite telemetry store with cursor-based reads and explicit overflow behavior.
+- [x] Add a thin Integration Layer with synchronous protocol routing, SC-before-CC host-adapter composition, and CC-to-AIC advisory telemetry delivery.
+- [ ] Add host-backed token signature/revocation verification, external telemetry export, and real OS/device hardware-counter adapters.
 - [ ] Add calibrated AIC anomaly models and operational review workflows.
 
-**Current status:** in-process schemas and strict JSON serialization/deserialization now exist. The codec checks structure and field constraints but does not authenticate senders, sign messages, or verify payload digests against external payloads. Token references are not credentials. Telemetry is process-local and baseline measurements do not yet include actual transfer, memory, or energy counters. Risk scoring is advisory and high/expired/uncertain scores trigger review hold.
+**Current status:** exact-version negotiation, language-neutral schema, conformance vectors, strict JSON codec, bounded in-memory telemetry, and durable local SQLite telemetry storage exist. The Integration Layer wires the reference flow, but the in-process route is not an authenticated transport. Token references are not credentials; production signature/revocation verification is not implemented. SQLite is durable storage, not a signed audit log. Hardware counters remain provider-supplied and unknown until a host/device adapter measures them. Risk scoring remains advisory.
 
 ## Phase 0 — Compute foundation and baseline
 
@@ -28,11 +32,15 @@ A phase is complete only when its exit criteria are demonstrated by reproducible
 - [x] Add cooperative cancellation and monotonic-deadline checkpoints to the baseline execution API.
 - [x] Enforce the stricter of max_compute_seconds, max_total_seconds, and a caller-supplied earlier deadline in the baseline execution path.
 - [x] Model eligible logical resources and choose a feasible single-resource plan under compute, total-time, memory, transfer, energy, and concurrency limits.
-- [ ] Define the full total-cost measurement harness, including hardware counters, synchronization, contention, memory pressure, energy, and active/idle PACF overhead.
-- [ ] Define enforceable cancellation for non-cooperative work and production host/runtime adapter contracts.
-- [ ] Establish reproducible correctness, performance, memory, startup, and idle-overhead benchmarks.
+- [x] Define a host measurement-provider contract with unknown values preserved as `None`; execution telemetry consumes the supported v1 metrics.
+- [x] Add a dependency-free benchmark harness that checks exact serialized output equality while recording first-call latency, median, p95, process CPU, and optional Python-allocation peak.
+- [x] Define the host execution adapter contract, including resource capabilities, isolation boundary, hard-cancel declaration, metrics, and concurrency.
+- [x] Add the reference three-Core composition and message-routing layer without adding a fourth Core.
+- [ ] Implement production host/device providers for transfer, synchronization, contention, memory pressure, energy, and PACF active/idle overhead.
+- [ ] Implement process/native isolation adapters that can enforce cancellation of non-cooperative operations.
+- [ ] Run reproducible workload benchmarks on actual supported host/device backends and compare active/idle footprint.
 
-**Current status:** stronger single-process reference foundation exists in `core/src/pacf_core`. The baseline enforces compute and total-time ceilings inside the operation; placement estimates account for modeled transfer/queue/planning costs separately. Cooperative cancellation cannot forcibly terminate arbitrary blocking Python code. Phase 0 is not complete.
+**Current status:** the platform-neutral composition, measurement, and benchmark contracts now exist. The Python baseline remains in-process and cooperative-only. Host/device metrics are supplied by future adapters; unknown values are not fabricated. The harness is available for same-host comparisons but does not itself establish a performance gain. Phase 0's portable reference foundation is substantially implemented; production host integration and measured hardware exit criteria remain open.
 
 ## Phase 1 — CNF: necessity and reuse
 

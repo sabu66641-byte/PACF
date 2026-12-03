@@ -43,6 +43,30 @@ The diagram is a logical relationship, not a claim that every adapter or distrib
 
 CCは構造化TelemetryEventを発行し、AICはそのイベントから限定された数値特徴を作成します。SCはRiskScorer pluginからスコアを受け取れますが、AICのスコアは権限を付与せず、確定的な認可ルールを上書きしません。高リスク・期限切れ・信頼できない評価は実行許可ではなくreview holdへ送ります。
 
+
+## Integration Layer and dependency direction
+
+`integration/` is a thin composition package, not a fourth Core. The dependency graph is intentionally one-way:
+
+```text
+                 PACF Integration Layer
+           /             |             \
+       Protocol         CC             SC
+          |                              |
+          +------------------------------+
+                         |
+                         AIC
+```
+
+Protocol is the shared leaf dependency; CC, SC, and AIC depend on Protocol; Integration depends on those packages and owns composition. No Core imports Integration, and no Core imports another Core's implementation package. Cross-Core interaction uses Protocol records and injected adapter interfaces.
+
+- `InProcessCoreBus` encodes and decodes every record through the shared wire codec, applies a strict message-size limit, and dispatches synchronously without a background queue.
+- `PACFRuntime` enforces SC admission before calling a host execution adapter. The adapter must advertise the authorized resource; the runtime rejects a mismatch before execution.
+- `HostExecutionAdapter` exposes API version, resources, isolation boundary, cancellation capability, metrics, and concurrency as an explicit contract. The included Python baseline adapter is in-process and does **not** offer hard cancellation.
+- `FanoutTelemetrySink` can persist CC metrics and route the same event to an AIC endpoint. AIC produces an advisory planner decision; it does not execute or authorize the next action.
+
+The source label on an in-process message is routing metadata, not authenticated caller identity. A production transport must add host-bound authentication, replay protection, back-pressure, durable delivery, and independent authorization. The composition package provides no remote network service or physical device backend.
+
 ## Core contracts
 
 - **Compute Core:** owns computation contracts, CNF, causal dependency analysis, placement, precision, execution, and result correctness.

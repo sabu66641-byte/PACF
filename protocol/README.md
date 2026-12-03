@@ -15,7 +15,9 @@ This package defines the versioned, platform-neutral data contracts shared by th
 
 `encode_record()` and `decode_record()` provide a strict UTF-8 JSON representation for every shared record type. The wire envelope carries `schema_version`, a closed `record_type` discriminator, and a typed `payload`. Encoding is deterministic (sorted keys and compact separators); decoding reconstructs validated dataclasses.
 
-The decoder rejects unknown schema versions, unknown record types, missing or extra fields, duplicate JSON keys, non-finite numbers, malformed UTF-8, and records larger than 1 MiB. New fields therefore require an explicit schema-version change rather than silently changing existing message meaning. Compatibility negotiation and generated cross-language schemas/conformance suites remain future work.
+The decoder rejects unknown schema versions, unknown record types, missing or extra fields, duplicate JSON keys, non-finite numbers, malformed UTF-8, excessive nesting, and records larger than 1 MiB. New fields therefore require an explicit schema-version change rather than silently changing existing message meaning.
+
+`ProtocolOffer` and `negotiate()` select the highest exact common schema version, intersect record types and optional capabilities, and choose the lower wire-size limit. They never infer compatibility from a matching major version alone. The published [JSON Schema](schema/pacf-protocol-1.0.schema.json) and [conformance vectors](conformance/v1.0/records.jsonl) are language-neutral artifacts for future C++, Rust, and other implementations. CI currently verifies Python implementation parity with those artifacts; it does not yet run non-Python client implementations.
 
 Example:
 
@@ -36,11 +38,11 @@ The AIC risk score is advisory. It cannot grant authority or override determinis
 
 ## Telemetry minimization
 
-Events contain aggregate measurements and identifiers needed for correlation. They do not contain source payloads, raw user content, credentials, or raw process identity. Unknown hardware metrics remain unknown rather than being fabricated. The initial sink is bounded and process-local; durable storage, retention, access control, and export are future host-adapter responsibilities.
+Events contain aggregate measurements and identifiers needed for correlation. They do not contain source payloads, raw user content, credentials, or raw process identity. Unknown hardware metrics remain unknown rather than being fabricated. The in-memory sink rejects capacity overflow instead of silently dropping old events. `SQLiteTelemetrySink` adds append-only local persistence, unique event IDs, byte/event limits, and sequence-cursor reads. The SQLite database is not an authenticated audit log: retention, access control, encryption, backups, signed export, and remote delivery remain host/deployment responsibilities.
 
 ## Versioning
 
-The initial schema version is `1.0`. Unknown versions are rejected by the strict wire decoder. Backward/forward compatibility negotiation, generated JSON Schema/Protobuf definitions, and cross-language conformance suites remain future work.
+The initial schema version is `1.0`. Unknown versions are rejected by the strict wire decoder. Exact-version compatibility negotiation, JSON Schema, and cross-language wire vectors are now present. Protobuf/code generation and non-Python conformance executors remain future extensions.
 
 ## Development
 
