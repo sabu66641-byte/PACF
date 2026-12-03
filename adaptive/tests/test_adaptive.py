@@ -269,6 +269,7 @@ class OfflineDatasetTests(unittest.TestCase):
         return OfflineSample(
             workload_group_fingerprint=family or (format(index + 1, "064x")),
             action_id="action-" + str(index),
+            compute_core_gate_passed=True,
             baseline=baseline,
             candidate=candidate,
         )
@@ -282,6 +283,17 @@ class OfflineDatasetTests(unittest.TestCase):
     def test_sample_rejects_incorrect_result(self):
         with self.assertRaises(ValueError):
             self._sample(output="d" * 64)
+
+    def test_sample_requires_explicit_compute_core_gate(self):
+        sample = self._sample()
+        with self.assertRaises(ValueError):
+            OfflineSample(
+                workload_group_fingerprint=sample.workload_group_fingerprint,
+                action_id="action-unchecked",
+                compute_core_gate_passed=False,
+                baseline=sample.baseline,
+                candidate=sample.candidate,
+            )
 
     def test_dataset_jsonl_roundtrip_and_deduplication(self):
         dataset = OfflineDataset()

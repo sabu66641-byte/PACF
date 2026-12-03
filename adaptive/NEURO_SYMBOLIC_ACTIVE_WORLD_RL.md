@@ -100,7 +100,7 @@ Use PACF-specific invariants first: contract validity, dependency ordering, boun
 
 ## 4. Learning data and objective contract
 
-An AIC training example is tied to a contract fingerprint and workload fingerprint, a finite pre-approved action identifier, baseline and candidate plan identifiers, exact output agreement for the initial exact-only evaluator, an explicit result from the Compute Core contract/resource gate, measured elapsed time and any available CPU/transfer/memory/energy values, and measurement provenance/schema version when persisted.
+An AIC training example is tied to a contract fingerprint and workload fingerprint, a finite pre-approved action identifier, baseline and candidate plan identifiers, exact output agreement for the initial exact-only evaluator, an explicit successful Compute Core contract/resource-gate result (the dataset record requires this gate flag), measured elapsed time and any available CPU/transfer/memory/energy values, and measurement provenance/schema version when persisted.
 
 Unknown measurements remain unknown. A missing transfer counter is not zero bytes; a missing memory counter is not zero memory. The evaluation record reports a vector of improvements rather than choosing arbitrary weights between milliseconds, bytes, memory, and energy.
 

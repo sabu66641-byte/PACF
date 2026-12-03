@@ -59,6 +59,7 @@ class OfflineSample:
 
     workload_group_fingerprint: str
     action_id: str
+    compute_core_gate_passed: bool
     baseline: PlanRunMetrics
     candidate: PlanRunMetrics
     schema_version: int = _SCHEMA_VERSION
@@ -72,12 +73,17 @@ class OfflineSample:
             raise ValueError("workload_group_fingerprint must be a SHA-256 hex digest")
         if not isinstance(self.action_id, str) or not _ACTION_ID.fullmatch(self.action_id):
             raise ValueError("action_id must be a bounded identifier")
+        if type(self.compute_core_gate_passed) is not bool:
+            raise TypeError("compute_core_gate_passed must be bool")
+        if not self.compute_core_gate_passed:
+            raise ValueError("Compute Core contract/resource gate must pass before dataset admission")
         if not isinstance(self.baseline, PlanRunMetrics) or not isinstance(
             self.candidate, PlanRunMetrics
         ):
             raise TypeError("baseline and candidate must be PlanRunMetrics")
         evaluation = evaluate_candidate(
-            self.baseline, self.candidate, candidate_within_contract=True
+            self.baseline, self.candidate,
+            candidate_within_contract=self.compute_core_gate_passed,
         )
         if evaluation.status is not EvaluationStatus.ELIGIBLE:
             raise ValueError("only exact, identity-matched outcomes are eligible for offline storage")
@@ -87,6 +93,7 @@ class OfflineSample:
             "schema_version": self.schema_version,
             "workload_group_fingerprint": self.workload_group_fingerprint,
             "action_id": self.action_id,
+            "compute_core_gate_passed": self.compute_core_gate_passed,
             "baseline": _metrics_payload(self.baseline),
             "candidate": _metrics_payload(self.candidate),
         }
@@ -110,7 +117,7 @@ class OfflineSample:
             raise ValueError("invalid dataset JSON record") from exc
         expected = {
             "schema_version", "workload_group_fingerprint", "action_id",
-            "baseline", "candidate", "sample_id",
+            "compute_core_gate_passed", "baseline", "candidate", "sample_id",
         }
         if not isinstance(raw, dict) or set(raw) != expected:
             raise ValueError("dataset record has missing or unsupported fields")
@@ -121,6 +128,7 @@ class OfflineSample:
             schema_version=raw["schema_version"],
             workload_group_fingerprint=raw["workload_group_fingerprint"],
             action_id=raw["action_id"],
+            compute_core_gate_passed=raw["compute_core_gate_passed"],
             baseline=_metrics_from_payload(raw["baseline"]),
             candidate=_metrics_from_payload(raw["candidate"]),
         )
