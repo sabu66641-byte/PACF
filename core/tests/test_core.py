@@ -232,6 +232,14 @@ class CNFTests(unittest.TestCase):
                 self.assertEqual(store.bytes_used, 0)
                 self.assertEqual(store.metadata_bytes_used, 0)
 
+    def test_sqlite_store_rejects_existing_rows_over_reopened_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "results.sqlite3"
+            with SQLiteResultStore(database) as store:
+                store.put(self.result, self.output_bytes)
+            with self.assertRaises(ValueError):
+                SQLiteResultStore(database, max_total_bytes=8)
+
     def test_sqlite_store_rejects_duplicate_ids_and_closed_access(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "results.sqlite3"

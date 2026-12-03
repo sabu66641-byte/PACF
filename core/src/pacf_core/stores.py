@@ -166,6 +166,23 @@ class SQLiteResultStore:
                 )
                 """
             )
+            count, total_bytes, total_metadata, max_result, max_metadata = self._connection.execute(
+                """
+                SELECT COUNT(*), COALESCE(SUM(output_size), 0),
+                       COALESCE(SUM(length(record_json)), 0),
+                       COALESCE(MAX(output_size), 0),
+                       COALESCE(MAX(length(record_json)), 0)
+                FROM pacf_result_store_records
+                """
+            ).fetchone()
+            if (
+                count > self.capacity
+                or total_bytes > self.max_total_bytes
+                or total_metadata > self.max_total_metadata_bytes
+                or max_result > self.max_result_bytes
+                or max_metadata > _MAX_RECORD_METADATA_BYTES
+            ):
+                raise ValueError("existing database contents exceed the configured result-store limits")
 
     def put(self, record: ResultRecord, output_bytes: bytes) -> None:
         if not isinstance(record, ResultRecord):
