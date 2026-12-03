@@ -9,8 +9,8 @@ from .authority import (
 )
 from .autonomy import (
     AutonomyReport, AutonomousImprovementEngine, ExperimentBudget,
-    ExperimentEvidence, ImprovementFinding, VerifiedEpisodicMemory,
-    VerifiedEpisodicPolicy,
+    EvidenceVerifier, SandboxExperimentRunner, ExperimentEvidence,
+    ImprovementFinding, VerifiedEpisodicMemory, VerifiedEpisodicPolicy,
 )
 from .planning import (
     ActionKind, ConstrainedPlanner, DeterministicSafetyShield, PlannerAction,
@@ -25,7 +25,7 @@ __all__ = [
     "TelemetryFeatureAdapter",
     "AIC_AUTONOMOUS_GRANT", "AuthorityBudget", "AuthorityDecision", "AuthorityGrant",
     "Capability", "CapabilityAuthority", "AutonomyReport", "AutonomousImprovementEngine",
-    "ExperimentBudget", "ExperimentEvidence", "ImprovementFinding",
+    "ExperimentBudget", "ExperimentEvidence", "EvidenceVerifier", "SandboxExperimentRunner", "ImprovementFinding",
     "VerifiedEpisodicMemory", "VerifiedEpisodicPolicy",
 ]
 __version__ = "0.3.0"

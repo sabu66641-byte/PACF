@@ -207,6 +207,46 @@ class CoreBusTests(unittest.TestCase):
             )
 
 
+class AutonomousTelemetryBridgeTests(unittest.TestCase):
+    def test_configured_autonomy_engine_inspects_each_compute_event(self):
+        from pacf_adaptive import (
+            AutonomousImprovementEngine, CapabilityAuthority, VerifiedEpisodicMemory,
+        )
+
+        class EvidenceVerifier:
+            def verify(self, evidence):
+                return True
+
+        reports = []
+        engine = AutonomousImprovementEngine(
+            VerifiedEpisodicMemory(),
+            authority=CapabilityAuthority(),
+            verifier=EvidenceVerifier(),
+        )
+        endpoint = AdaptiveTelemetryEndpoint(
+            ConstrainedPlanner(),
+            eligible_resources=("cpu-0", "gpu-0"),
+            autonomy_engine=engine,
+            on_report=reports.append,
+        )
+        event = TelemetryEvent(
+            "auto-event", "auto-request", "a" * 64, 1.0, "cpu", "completed",
+            2.0, None, None, None, None,
+        )
+        endpoint(CoreId.COMPUTE, event)
+        self.assertIsNotNone(endpoint.last_autonomy_report)
+        self.assertEqual(len(reports), 1)
+        self.assertEqual(endpoint.last_decision.action.kind, ActionKind.KEEP_BASELINE)
+
+    def test_sandbox_runner_cannot_be_attached_without_autonomy_engine(self):
+        class Runner:
+            def evaluate(self, observation, action, *, budget):
+                raise AssertionError("must never run")
+
+        with self.assertRaises(ValueError):
+            AdaptiveTelemetryEndpoint(ConstrainedPlanner(), sandbox_runner=Runner())
+
+
 class FourFoundationTelemetryTests(unittest.TestCase):
     def test_fanout_persists_and_delivers_cc_event_to_aic(self):
         bus = InProcessCoreBus()

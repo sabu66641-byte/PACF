@@ -4,8 +4,10 @@ from __future__ import annotations
 from typing import Callable, Protocol
 
 from pacf_adaptive import (
-    ConstrainedPlanner, PlannerDecision, TelemetryFeatureAdapter,
+    AutonomousImprovementEngine, ConstrainedPlanner, PlannerDecision,
+    TelemetryFeatureAdapter,
 )
+from pacf_adaptive.autonomy import SandboxExperimentRunner, AutonomyReport
 from pacf_protocol import CoreId, ProtocolRecord, TelemetryEvent, TelemetrySink
 
 from .bus import InProcessCoreBus
@@ -69,6 +71,9 @@ class AdaptiveTelemetryEndpoint:
         *,
         eligible_resources: tuple[str, ...] = (),
         on_decision: Callable[[PlannerDecision], None] | None = None,
+        autonomy_engine: AutonomousImprovementEngine | None = None,
+        sandbox_runner: SandboxExperimentRunner | None = None,
+        on_report: Callable[[AutonomyReport], None] | None = None,
     ) -> None:
         if not isinstance(planner, ConstrainedPlanner):
             raise TypeError("planner must be a ConstrainedPlanner")
@@ -80,11 +85,23 @@ class AdaptiveTelemetryEndpoint:
             raise ValueError("eligible_resources cannot contain duplicates")
         if on_decision is not None and not callable(on_decision):
             raise TypeError("on_decision must be callable or None")
+        if autonomy_engine is not None and not callable(getattr(autonomy_engine, "run_cycle", None)):
+            raise TypeError("autonomy_engine must implement run_cycle(observation, runner=...)")
+        if sandbox_runner is not None and not callable(getattr(sandbox_runner, "evaluate", None)):
+            raise TypeError("sandbox_runner must implement evaluate(observation, action, budget=...)")
+        if sandbox_runner is not None and autonomy_engine is None:
+            raise ValueError("a sandbox runner requires an autonomy engine")
+        if on_report is not None and not callable(on_report):
+            raise TypeError("on_report must be callable or None")
         self.planner = planner
         self.eligible_resources = eligible_resources
         self.on_decision = on_decision
+        self.autonomy_engine = autonomy_engine
+        self.sandbox_runner = sandbox_runner
+        self.on_report = on_report
         self._adapter = TelemetryFeatureAdapter()
         self.last_decision: PlannerDecision | None = None
+        self.last_autonomy_report: AutonomyReport | None = None
 
     def __call__(self, source: CoreId, record: ProtocolRecord) -> None:
         if source is not CoreId.COMPUTE or not isinstance(record, TelemetryEvent):
@@ -92,7 +109,19 @@ class AdaptiveTelemetryEndpoint:
         observation = self._adapter.from_event(
             record, eligible_resources=self.eligible_resources, can_defer=False
         )
-        decision = self.planner.decide(observation)
+        if self.autonomy_engine is None:
+            self.last_autonomy_report = None
+            decision = self.planner.decide(observation)
+        else:
+            # Event-driven only when explicitly configured by the trusted host.
+            # The runner is a finite-plan sandbox adapter, never arbitrary code.
+            report = self.autonomy_engine.run_cycle(
+                observation, runner=self.sandbox_runner
+            )
+            self.last_autonomy_report = report
+            decision = report.decision
+            if self.on_report is not None:
+                self.on_report(report)
         self.last_decision = decision
         if self.on_decision is not None:
             self.on_decision(decision)
