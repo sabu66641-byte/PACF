@@ -255,7 +255,7 @@ class AutonomousCycleTests(unittest.TestCase):
 
     def test_budget_exhaustion_never_switches_to_production(self):
         authority = CapabilityAuthority((AuthorityGrantForTests.small_budget(max_cpu_ms=20),))
-        observation = PlannerObservation(digest("a"), (4.0, 0.0), ("gpu-0",))
+        observation = PlannerObservation(digest("a"), (4.0, 0.0), ("cpu-0", "gpu-0"))
         engine = AutonomousImprovementEngine(
             VerifiedEpisodicMemory(), authority=authority, verifier=AcceptEvidence()
         )
